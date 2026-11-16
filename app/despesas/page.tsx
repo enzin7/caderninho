@@ -1,9 +1,11 @@
 import { db } from "@/lib/db";
-import { brl, EXPENSE_CATEGORIES, fmtDate, type ExpenseCategory } from "@/lib/format";
+import { brl, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/format";
 import { brtNow, monthRange } from "@/lib/month";
-import { addExpense, deleteExpense } from "@/app/actions";
+import { addExpense } from "@/app/actions";
 import MonthNav from "@/components/MonthNav";
 import Submit from "@/components/Submit";
+import ExpenseBreakdown from "@/components/ExpenseBreakdown";
+import ExpenseList from "@/components/ExpenseList";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +17,10 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   });
 
   const total = expenses.reduce((s, e) => s + e.amount, 0);
-  const byCategory = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[])
-    .map((c) => ({ c, total: expenses.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0) }))
-    .filter((x) => x.total > 0)
-    .sort((a, b) => b.total - a.total);
+  const byCategory = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((category) => ({
+    category,
+    total: expenses.filter((e) => e.category === category).reduce((s, e) => s + e.amount, 0),
+  }));
   const today = brtNow().toISOString().slice(0, 10);
 
   return (
@@ -34,10 +36,52 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
 
       <form action={addExpense} className="card space-y-3">
         <h2 className="font-bold">Nova despesa</h2>
-        <input name="description" className="input" placeholder="Ex: Chocolate meio amargo 1kg" required />
-        <div className="grid grid-cols-2 gap-2">
-          <input name="amount" className="input" placeholder="Valor (ex: 42,90)" inputMode="decimal" required />
-          <input name="date" type="date" className="input" defaultValue={today} max={today} required />
+        <div>
+          <label className="label" htmlFor="exp-desc">
+            O que comprou
+          </label>
+          <input
+            id="exp-desc"
+            name="description"
+            className="input"
+            placeholder="Ex: Chocolate meio amargo 1kg"
+            autoComplete="off"
+            enterKeyHint="next"
+            required
+          />
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+          <div>
+            <label className="label" htmlFor="exp-amount">
+              Valor
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-stone-400">R$</span>
+              <input
+                id="exp-amount"
+                name="amount"
+                className="input pl-11 text-lg font-semibold"
+                placeholder="0,00"
+                inputMode="decimal"
+                autoComplete="off"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <label className="label" htmlFor="exp-date">
+              Data
+            </label>
+            <input
+              id="exp-date"
+              name="date"
+              type="date"
+              className="input px-3"
+              defaultValue={today}
+              max={today}
+              required
+            />
+          </div>
         </div>
         <fieldset>
           <legend className="label">Categoria</legend>
@@ -51,8 +95,9 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                   defaultChecked={c === "INGREDIENTE"}
                   className="peer sr-only"
                 />
-                <span className="block rounded-xl border-2 border-stone-200 bg-white px-2 py-2 text-center text-sm font-semibold peer-checked:border-choco peer-checked:bg-amber-50 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-200">
-                  {EXPENSE_CATEGORIES[c].icon} {EXPENSE_CATEGORIES[c].label}
+                <span className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-stone-200 bg-white px-1 py-2 text-center text-xs font-semibold peer-checked:border-choco peer-checked:bg-amber-50 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-200">
+                  <span className="text-lg leading-none">{EXPENSE_CATEGORIES[c].icon}</span>
+                  {EXPENSE_CATEGORIES[c].label}
                 </span>
               </label>
             ))}
@@ -61,52 +106,20 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         <Submit className="btn w-full">Lançar despesa</Submit>
       </form>
 
-      {byCategory.length > 0 && (
+      {total > 0 && (
         <section className="card space-y-3">
           <h2 className="font-bold">Por categoria</h2>
-          {byCategory.map(({ c, total: t }) => (
-            <div key={c}>
-              <div className="mb-1 flex justify-between text-sm">
-                <span>
-                  {EXPENSE_CATEGORIES[c].icon} {EXPENSE_CATEGORIES[c].label}
-                </span>
-                <span className="font-semibold">
-                  {brl(t)} <span className="text-xs font-normal text-stone-400">{Math.round((t / total) * 100)}%</span>
-                </span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-stone-100">
-                <div
-                  className={`h-full rounded-full ${EXPENSE_CATEGORIES[c].color}`}
-                  style={{ width: `${(t / total) * 100}%` }}
-                />
-              </div>
-            </div>
-          ))}
+          <ExpenseBreakdown items={byCategory} />
         </section>
       )}
 
       <section className="card">
-        <h2 className="mb-2 font-bold">Lançamentos</h2>
-        {expenses.length === 0 && <p className="text-sm text-stone-400">Nenhuma despesa neste mês.</p>}
-        <ul className="divide-y divide-stone-100">
-          {expenses.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-2 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{e.description}</div>
-                <div className="text-xs text-stone-400">
-                  {fmtDate(e.date)} · {EXPENSE_CATEGORIES[e.category].icon} {EXPENSE_CATEGORIES[e.category].label}
-                </div>
-              </div>
-              <span className="font-semibold text-red-700">{brl(e.amount)}</span>
-              <form action={deleteExpense}>
-                <input type="hidden" name="id" value={e.id} />
-                <Submit className="px-2 text-stone-400" confirm="Excluir esta despesa?">
-                  ✕
-                </Submit>
-              </form>
-            </li>
-          ))}
-        </ul>
+        <h2 className="mb-1 font-bold">Lançamentos</h2>
+        {expenses.length === 0 ? (
+          <p className="text-sm text-stone-400">Nenhuma despesa neste mês.</p>
+        ) : (
+          <ExpenseList expenses={expenses} deletable />
+        )}
       </section>
     </div>
   );

@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { brl, fmtDate, METHODS, type Method } from "@/lib/format";
+import { brl, EXPENSE_CATEGORIES, fmtDate, METHODS, type ExpenseCategory, type Method } from "@/lib/format";
 import { monthRange } from "@/lib/month";
 import { undoPayment } from "@/app/actions";
 import MonthNav from "@/components/MonthNav";
 import Submit from "@/components/Submit";
+import ExpenseBreakdown from "@/components/ExpenseBreakdown";
+import ExpenseList from "@/components/ExpenseList";
 
 export const dynamic = "force-dynamic";
 
 export default async function Financeiro({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const r = monthRange((await searchParams).m);
 
-  const [payments, openAgg, soldOrders, expenseAgg] = await Promise.all([
+  const [payments, openAgg, soldOrders, expenses] = await Promise.all([
     db.payment.findMany({
       where: { paidAt: { gte: r.start, lt: r.end } },
       include: { customer: { select: { name: true } } },
@@ -22,14 +24,21 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
       where: { createdAt: { gte: r.start, lt: r.end } },
       select: { quantity: true, unitPrice: true },
     }),
-    db.expense.aggregate({ where: { date: { gte: r.start, lt: r.end } }, _sum: { amount: true }, _count: true }),
+    db.expense.findMany({
+      where: { date: { gte: r.start, lt: r.end } },
+      orderBy: [{ date: "desc" }, { id: "desc" }],
+    }),
   ]);
 
   const received = payments.reduce((s, p) => s + p.amount, 0);
   const toReceive = openAgg.reduce((s, o) => s + o.quantity * o.unitPrice, 0);
   const debtors = new Set(openAgg.map((o) => o.customerId)).size;
   const sold = soldOrders.reduce((s, o) => s + o.quantity * o.unitPrice, 0);
-  const spent = expenseAgg._sum.amount ?? 0;
+  const spent = expenses.reduce((s, e) => s + e.amount, 0);
+  const byCategory = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((category) => ({
+    category,
+    total: expenses.filter((e) => e.category === category).reduce((s, e) => s + e.amount, 0),
+  }));
   const result = received - spent;
 
   const byMethod = (Object.keys(METHODS) as Method[])
@@ -54,25 +63,57 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
       <div className="grid grid-cols-2 gap-3">
         <Link href="/cobranca" className="card">
           <div className="text-xs text-stone-500">A receber (total)</div>
-          <div className="text-xl font-bold text-amber-700">{brl(toReceive)}</div>
+          <div className="text-lg font-bold text-amber-700 min-[400px]:text-xl">{brl(toReceive)}</div>
           <div className="text-xs text-stone-400">{debtors} cliente(s) →</div>
         </Link>
         <div className="card">
           <div className="text-xs text-stone-500">Vendido no mês</div>
-          <div className="text-xl font-bold">{brl(sold)}</div>
+          <div className="text-lg font-bold min-[400px]:text-xl">{brl(sold)}</div>
           <div className="text-xs text-stone-400">fiado + pago</div>
         </div>
         <Link href={`/despesas?m=${r.ym}`} className="card">
           <div className="text-xs text-stone-500">Despesas no mês</div>
-          <div className="text-xl font-bold text-red-700">{brl(spent)}</div>
-          <div className="text-xs text-stone-400">{expenseAgg._count} lançamento(s) →</div>
+          <div className="text-lg font-bold text-red-700 min-[400px]:text-xl">{brl(spent)}</div>
+          <div className="text-xs text-stone-400">{expenses.length} lançamento(s) →</div>
         </Link>
         <div className="card">
           <div className="text-xs text-stone-500">Resultado do mês</div>
-          <div className={`text-xl font-bold ${result < 0 ? "text-red-700" : "text-green-700"}`}>{brl(result)}</div>
+          <div className={`text-lg font-bold min-[400px]:text-xl ${result < 0 ? "text-red-700" : "text-green-700"}`}>
+            {brl(result)}
+          </div>
           <div className="text-xs text-stone-400">recebido − despesas</div>
         </div>
       </div>
+
+      <section className="card space-y-3">
+        <h2 className="font-bold">Entradas e saídas</h2>
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm">➕ Recebido</span>
+          <span className="font-semibold text-green-700">{brl(received)}</span>
+        </div>
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm">➖ Despesas</span>
+          <span className="font-semibold text-red-700">{brl(spent)}</span>
+        </div>
+        {spent > 0 && (
+          <div className="rounded-xl bg-stone-50 p-3">
+            <ExpenseBreakdown items={byCategory} />
+          </div>
+        )}
+        <div className="flex items-baseline justify-between border-t border-stone-200 pt-3">
+          <span className="font-bold">= Resultado</span>
+          <span className={`text-lg font-bold ${result < 0 ? "text-red-700" : "text-green-700"}`}>{brl(result)}</span>
+        </div>
+        {expenses.length > 0 && (
+          <div>
+            <h3 className="mt-1 text-sm font-semibold text-stone-500">Últimas despesas</h3>
+            <ExpenseList expenses={expenses.slice(0, 5)} />
+            <Link href={`/despesas?m=${r.ym}`} className="btn-ghost mt-1 w-full text-sm">
+              {expenses.length > 5 ? `Ver todas as ${expenses.length} despesas` : "Lançar ou ver despesas"} →
+            </Link>
+          </div>
+        )}
+      </section>
 
       <section className="card space-y-3">
         <h2 className="font-bold">Por forma de pagamento</h2>
