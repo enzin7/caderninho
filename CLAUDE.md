@@ -35,8 +35,10 @@ npx next build         # compile check without touching the DB
 
 ### Domain rules (see `prisma/schema.prisma`)
 
+- **All IDs are integers** (`Int @id @default(autoincrement())`), including foreign keys and `saleId`. Never use cuid/uuid/string IDs. Any ID coming from a form, URL param or client-called server action must go through `toId()` (`lib/format.ts`), which returns a positive integer or `null`; on `null`, return early (actions) or `notFound()` (pages).
 - All money is stored as **integer cents**. Use `brl()` to display and `parsePrice()` to parse input (`lib/format.ts`).
-- An `Order` is one product line. It snapshots `productName` and `unitPrice`, so price changes never alter old debts. Lines added together in one cart share a `saleId`.
+- An `Order` is one product line. It snapshots `productName` and `unitPrice`, so price changes never alter old debts. Lines added together in one cart share a `saleId`, which is the `id` of the sale's first order (set in `addSale` via `createManyAndReturn` + `updateMany` in one transaction).
+- Schema changes that alter existing columns on a database with data need a hand-written, data-preserving SQL script in `prisma/migracoes/`, run once with `npx prisma db execute --file <script> --schema prisma/schema.prisma` **before** deploying; then `npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma` must print an empty migration. Never use `db push --accept-data-loss` on production.
 - "Open debt" means orders with `paidAt = null`. `markPaid` settles **all** open orders of a customer in one `Payment` (with a `PaymentMethod`), inside a transaction. `undoPayment` reopens those orders and deletes the payment.
 - Phones are stored as digits with the country code (`55DDDNUMERO`) via `normalizePhone()`.
 - `Customer.type` is the customer's employment link ("Vínculo"): `ESTAGIARIO`, `JOVEM_APRENDIZ`, `CLT` or `EXTERNO` (default). Labels and badge colors live in `CUSTOMER_TYPES` (`lib/format.ts`); validate input with `isCustomerType()`. It is required when creating a customer (`CustomerTypePicker`).

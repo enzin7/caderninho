@@ -10,7 +10,7 @@ export default function PayButton({
   total,
   className = "btn w-full",
 }: {
-  customerId: string;
+  customerId: number;
   name: string;
   total: number;
   className?: string;
@@ -20,7 +20,7 @@ export default function PayButton({
 
   function pay(method: Method) {
     const fd = new FormData();
-    fd.set("customerId", customerId);
+    fd.set("customerId", String(customerId));
     fd.set("method", method);
     start(async () => {
       await markPaid(fd);

@@ -45,9 +45,9 @@ export default function ChargeAll({ bills }: { bills: Bill[] }) {
       return {};
     }
   }, [raw]);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<number | null>(null);
 
-  function mark(id: string) {
+  function mark(id: number) {
     write({ ...sent, [id]: true });
   }
 

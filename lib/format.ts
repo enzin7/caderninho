@@ -1,3 +1,9 @@
+/** id vindo de formulário/URL/cliente -> inteiro positivo, ou null se inválido */
+export function toId(v: unknown): number | null {
+  const n = typeof v === "number" ? v : /^\d+$/.test(String(v ?? "").trim()) ? Number(String(v).trim()) : NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
 export const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** "12,50" | "12.50" | "12" -> 1250 */

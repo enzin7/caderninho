@@ -8,7 +8,7 @@ import Submit from "./Submit";
 import CustomerTypeBadge from "./CustomerTypeBadge";
 import CustomerTypePicker from "./CustomerTypePicker";
 
-type C = { id: string; name: string; phone: string; type: CustomerType; open: number };
+type C = { id: number; name: string; phone: string; type: CustomerType; open: number };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 

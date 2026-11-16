@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getBills } from "@/lib/billing";
-import { brl, fmtDate, METHODS, prettyPhone } from "@/lib/format";
+import { brl, fmtDate, METHODS, prettyPhone, toId } from "@/lib/format";
 import { deleteCustomer, deleteOrder, updateCustomer } from "@/app/actions";
 import PayButton from "@/components/PayButton";
 import Submit from "@/components/Submit";
@@ -13,7 +13,8 @@ import CustomerTypePicker from "@/components/CustomerTypePicker";
 export const dynamic = "force-dynamic";
 
 export default async function Cliente({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+  const id = toId((await params).id);
+  if (!id) notFound();
   const [customer, products, bills] = await Promise.all([
     db.customer.findUnique({
       where: { id },

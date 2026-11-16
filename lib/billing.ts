@@ -3,7 +3,7 @@ import { brl } from "./format";
 import { pixPayload } from "./pix";
 
 export type Bill = {
-  id: string;
+  id: number;
   name: string;
   phone: string;
   total: number;
@@ -12,7 +12,7 @@ export type Bill = {
   waUrl: string;
 };
 
-export async function getBills(customerId?: string): Promise<Bill[]> {
+export async function getBills(customerId?: number): Promise<Bill[]> {
   const [settings, customers] = await Promise.all([
     getSettings(),
     db.customer.findMany({

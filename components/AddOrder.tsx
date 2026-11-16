@@ -5,12 +5,12 @@ import Link from "next/link";
 import { addSale } from "@/app/actions";
 import { brl } from "@/lib/format";
 
-type P = { id: string; name: string; price: number };
+type P = { id: number; name: string; price: number };
 
 const today = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 
-export default function AddOrder({ customerId, products }: { customerId: string; products: P[] }) {
-  const [cart, setCart] = useState<Record<string, number>>({});
+export default function AddOrder({ customerId, products }: { customerId: number; products: P[] }) {
+  const [cart, setCart] = useState<Record<number, number>>({});
   const [date, setDate] = useState(today);
   const [pending, start] = useTransition();
   const [flash, setFlash] = useState("");
@@ -25,7 +25,7 @@ export default function AddOrder({ customerId, products }: { customerId: string;
       </div>
     );
 
-  const add = (id: string, d: number) =>
+  const add = (id: number, d: number) =>
     setCart((c) => {
       const q = Math.max(0, (c[id] ?? 0) + d);
       const n = { ...c };

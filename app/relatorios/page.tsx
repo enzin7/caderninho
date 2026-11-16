@@ -23,7 +23,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
     : 0;
 
   // por produto
-  const prodMap = new Map<string, { name: string; qty: number; total: number }>();
+  const prodMap = new Map<number, { name: string; qty: number; total: number }>();
   for (const o of orders) {
     const p = prodMap.get(o.productId) ?? { name: o.productName, qty: 0, total: 0 };
     p.qty += o.quantity;
@@ -33,7 +33,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
   const products = [...prodMap.values()].sort((a, b) => b.total - a.total);
 
   // por cliente
-  const custMap = new Map<string, { id: string; name: string; total: number; buys: Set<string> }>();
+  const custMap = new Map<number, { id: number; name: string; total: number; buys: Set<number> }>();
   for (const o of orders) {
     const c = custMap.get(o.customerId) ?? { id: o.customerId, name: o.customer.name, total: 0, buys: new Set() };
     c.total += o.quantity * o.unitPrice;

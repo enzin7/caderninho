@@ -16,7 +16,7 @@ enum CustomerType {
 }
 
 model Customer {
-  id        String       @id @default(cuid())
+  id        Int          @id @default(autoincrement())
   name      String
   phone     String
   type      CustomerType @default(EXTERNO) // vínculo com a empresa
@@ -26,7 +26,7 @@ model Customer {
 }
 
 model Product {
-  id        String   @id @default(cuid())
+  id        Int      @id @default(autoincrement())
   name      String
   price     Int // centavos
   active    Boolean  @default(true)
@@ -35,16 +35,16 @@ model Product {
 }
 
 model Order {
-  id          String    @id @default(cuid())
-  saleId      String? // agrupa itens lançados juntos (carrinho)
-  customerId  String
-  productId   String
+  id          Int       @id @default(autoincrement())
+  saleId      Int? // agrupa itens lançados juntos (carrinho) = id do 1º pedido da venda
+  customerId  Int
+  productId   Int
   productName String // snapshot
   unitPrice   Int // centavos (snapshot)
   quantity    Int
   createdAt   DateTime  @default(now())
   paidAt      DateTime?
-  paymentId   String?
+  paymentId   Int?
   customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   product     Product   @relation(fields: [productId], references: [id])
   payment     Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
@@ -61,8 +61,8 @@ enum PaymentMethod {
 }
 
 model Payment {
-  id         String        @id @default(cuid())
-  customerId String
+  id         Int           @id @default(autoincrement())
+  customerId Int
   amount     Int // centavos
   method     PaymentMethod
   paidAt     DateTime      @default(now())

@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { isCustomerType, METHODS, normalizePhone, parsePrice, type Method } from "@/lib/format";
+import { isCustomerType, METHODS, normalizePhone, parsePrice, toId, type Method } from "@/lib/format";
 import { brtNow } from "@/lib/month";
 import { COOKIE, sessionToken } from "@/lib/auth";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
+const n = (fd: FormData, k: string) => toId(fd.get(k));
 
-function refresh(customerId?: string) {
+function refresh(customerId?: number) {
   if (customerId) revalidatePath(`/clientes/${customerId}`);
   revalidatePath("/");
   revalidatePath("/cobranca");
@@ -42,7 +43,8 @@ export async function createCustomer(fd: FormData) {
 }
 
 export async function updateCustomer(fd: FormData) {
-  const id = s(fd, "id");
+  const id = n(fd, "id");
+  if (!id) return;
   const type = s(fd, "type");
   await db.customer.update({
     where: { id },
@@ -52,52 +54,64 @@ export async function updateCustomer(fd: FormData) {
 }
 
 export async function deleteCustomer(fd: FormData) {
-  await db.customer.delete({ where: { id: s(fd, "id") } });
+  const id = n(fd, "id");
+  if (!id) return;
+  await db.customer.delete({ where: { id } });
   refresh();
   redirect("/");
 }
 
 // ---------- pedidos (carrinho) ----------
-export async function addSale(customerId: string, items: { productId: string; quantity: number }[], date?: string) {
-  const valid = items.filter((i) => i.quantity > 0);
+export async function addSale(customerId: number, items: { productId: number; quantity: number }[], date?: string) {
+  const cid = toId(customerId);
+  if (!cid || !Array.isArray(items)) return;
+  const valid = items
+    .map((i) => ({ productId: toId(i?.productId), quantity: Math.floor(Number(i?.quantity)) }))
+    .filter((i): i is { productId: number; quantity: number } => !!i.productId && i.quantity > 0);
   if (!valid.length) return;
   const products = await db.product.findMany({ where: { id: { in: valid.map((i) => i.productId) } } });
   const byId = new Map(products.map((p) => [p.id, p] as const));
+  const lines = valid.filter((i) => byId.has(i.productId));
+  if (!lines.length) return;
 
   const today = brtNow().toISOString().slice(0, 10);
   const createdAt =
     date && date !== today && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00-03:00`) : new Date();
-  const saleId = crypto.randomUUID();
 
-  await db.order.createMany({
-    data: valid
-      .filter((i) => byId.has(i.productId))
-      .map((i) => {
+  // saleId = id do primeiro pedido da venda
+  await db.$transaction(async (tx) => {
+    const created = await tx.order.createManyAndReturn({
+      select: { id: true },
+      data: lines.map((i) => {
         const p = byId.get(i.productId)!;
         return {
-          saleId,
-          customerId,
+          customerId: cid,
           productId: p.id,
           productName: p.name,
           unitPrice: p.price,
-          quantity: Math.floor(i.quantity),
+          quantity: i.quantity,
           createdAt,
         };
       }),
+    });
+    const ids = created.map((o) => o.id);
+    await tx.order.updateMany({ where: { id: { in: ids } }, data: { saleId: Math.min(...ids) } });
   });
-  refresh(customerId);
+  refresh(cid);
 }
 
 export async function deleteOrder(fd: FormData) {
-  const o = await db.order.delete({ where: { id: s(fd, "id") } });
+  const id = n(fd, "id");
+  if (!id) return;
+  const o = await db.order.delete({ where: { id } });
   refresh(o.customerId);
 }
 
 // ---------- pagamentos ----------
 export async function markPaid(fd: FormData) {
-  const customerId = s(fd, "customerId");
+  const customerId = n(fd, "customerId");
   const method = s(fd, "method") as Method;
-  if (!(method in METHODS)) return;
+  if (!customerId || !Object.hasOwn(METHODS, method)) return;
 
   await db.$transaction(async (tx) => {
     const open = await tx.order.findMany({ where: { customerId, paidAt: null } });
@@ -114,7 +128,8 @@ export async function markPaid(fd: FormData) {
 }
 
 export async function undoPayment(fd: FormData) {
-  const id = s(fd, "id");
+  const id = n(fd, "id");
+  if (!id) return;
   const p = await db.$transaction(async (tx) => {
     await tx.order.updateMany({ where: { paymentId: id }, data: { paidAt: null, paymentId: null } });
     return tx.payment.delete({ where: { id } });
@@ -124,7 +139,7 @@ export async function undoPayment(fd: FormData) {
 
 // ---------- produtos ----------
 export async function saveProduct(fd: FormData) {
-  const id = s(fd, "id");
+  const id = n(fd, "id");
   const data = { name: s(fd, "name"), price: parsePrice(s(fd, "price")) };
   if (!data.name || data.price <= 0) return;
   if (id) await db.product.update({ where: { id }, data });
@@ -133,7 +148,9 @@ export async function saveProduct(fd: FormData) {
 }
 
 export async function toggleProduct(fd: FormData) {
-  const p = await db.product.findUniqueOrThrow({ where: { id: s(fd, "id") } });
+  const id = n(fd, "id");
+  if (!id) return;
+  const p = await db.product.findUniqueOrThrow({ where: { id } });
   await db.product.update({ where: { id: p.id }, data: { active: !p.active } });
   revalidatePath("/produtos");
 }
