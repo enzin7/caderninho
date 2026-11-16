@@ -50,7 +50,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
             required
           />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+        <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[380px]:gap-2">
           <div>
             <label className="label" htmlFor="exp-amount">
               Valor
