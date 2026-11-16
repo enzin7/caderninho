@@ -1,0 +1,52 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Brownie Fiado: a mobile-first PWA for tracking credit ("fiado") sales of brownies and sending monthly charges over WhatsApp with a PIX "copia e cola" code. Next.js 16 (App Router, Server Actions), Prisma 6, Neon Postgres, Tailwind 4, deployed on Vercel. The UI, code comments and data are in Brazilian Portuguese; keep new user-facing text in pt-BR.
+
+## Commands
+
+```bash
+cp .env.example .env   # fill DATABASE_URL, DATABASE_URL_UNPOOLED, APP_PASSWORD, AUTH_SECRET
+npm i                  # postinstall runs `prisma generate`
+npx prisma db push     # sync schema to DB (no migrations folder; schema is pushed directly)
+npm run dev
+npx tsc --noEmit       # type check
+npm run lint           # ESLint 9 flat config (eslint.config.mjs, eslint-config-next)
+npm run format         # Prettier (printWidth 120); `npm run format:check` to only check
+npx next build         # compile check without touching the DB
+```
+
+- `npm run build` runs `prisma db push` **against the DB in DATABASE_URL** before `next build`. Don't run it locally against the production database by accident.
+- There is no test suite.
+- After editing `prisma/schema.prisma`, run `npx prisma db push` (it also regenerates the client).
+
+## Architecture
+
+- **All mutations live in `app/actions.ts`** (one `"use server"` file). Each action calls `refresh(customerId?)`, which revalidates `/`, `/cobranca`, `/financeiro`, `/relatorios` and the customer page. New actions that change orders or payments should call it too.
+- **Pages are server components that query Prisma directly** (`lib/db.ts` exports the singleton `db`), and every page sets `export const dynamic = "force-dynamic"`. Client components in `components/` are small interactive pieces (cart, payment bottom sheet, search, "send next" WhatsApp flow).
+- **Auth**: `proxy.ts` (Next 16's replacement for `middleware.ts`) checks the `bf_session` cookie against a SHA-256 of `APP_PASSWORD:AUTH_SECRET` (`lib/auth.ts`). If `APP_PASSWORD` is unset, the app is open. Exclude new public routes or assets in the `matcher`.
+- **Settings** is a single row with `id = 1`; always read it through `getSettings()`, which creates the row if it doesn't exist.
+
+### Domain rules (see `prisma/schema.prisma`)
+
+- All money is stored as **integer cents**. Use `brl()` to display and `parsePrice()` to parse input (`lib/format.ts`).
+- An `Order` is one product line. It snapshots `productName` and `unitPrice`, so price changes never alter old debts. Lines added together in one cart share a `saleId`.
+- "Open debt" means orders with `paidAt = null`. `markPaid` settles **all** open orders of a customer in one `Payment` (with a `PaymentMethod`), inside a transaction. `undoPayment` reopens those orders and deletes the payment.
+- Phones are stored as digits with the country code (`55DDDNUMERO`) via `normalizePhone()`.
+- `lib/billing.ts#getBills` builds each customer's charge: it groups open items, fills the message template placeholders (`{nome}`, `{itens}`, `{total}`, `{chave}`, `{pix}`) and builds the `wa.me` link.
+- `lib/pix.ts` generates the static BR Code (EMV fields and CRC16). `normalizePixKey` guesses the key type (email, random key, CPF, CNPJ or phone).
+
+### Time zone
+
+Month and day boundaries use Brasília time (fixed UTC-3, no DST) through `lib/month.ts` (`brtNow`, `brtDay`, `monthRange`). `/financeiro` and `/relatorios` take a `?m=YYYY-MM` query param. Backdated sales are stored at `T12:00:00-03:00`. Don't use plain `new Date()` for month or day logic.
+
+### Styling
+
+Tailwind 4 configured in CSS (`app/globals.css`): theme colors `choco`, `choco-light`, `cream` and component classes `.card`, `.btn`, `.btn-ghost`, `.btn-wa`, `.input`, `.label`. Reuse these instead of repeating utility strings. The layout is a narrow phone column (`max-w-lg`) with a fixed bottom `Nav`.
+
+## Repo note
+
+This folder has no git repo of its own. `git` resolves to a repository rooted at the user's home directory (`C:\Users\User`), so be careful with git commands here (status, add, commit).

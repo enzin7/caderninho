@@ -1,0 +1,119 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { getBills } from "@/lib/billing";
+import { brl, fmtDate, METHODS, prettyPhone } from "@/lib/format";
+import { deleteCustomer, deleteOrder, updateCustomer } from "@/app/actions";
+import PayButton from "@/components/PayButton";
+import Submit from "@/components/Submit";
+import AddOrder from "@/components/AddOrder";
+
+export const dynamic = "force-dynamic";
+
+export default async function Cliente({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [customer, products, bills] = await Promise.all([
+    db.customer.findUnique({
+      where: { id },
+      include: {
+        orders: { where: { paidAt: null }, orderBy: { createdAt: "desc" } },
+        payments: { orderBy: { paidAt: "desc" }, take: 50, include: { orders: true } },
+      },
+    }),
+    db.product.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    getBills(id),
+  ]);
+  if (!customer) notFound();
+
+  const open = customer.orders;
+  const bill = bills[0];
+
+  return (
+    <div className="space-y-4">
+      <Link href="/" className="text-sm text-stone-500">
+        ‹ Clientes
+      </Link>
+      <div>
+        <h1 className="text-2xl font-bold">{customer.name}</h1>
+        <a href={`https://wa.me/${customer.phone}`} className="text-sm text-stone-500 underline">
+          {prettyPhone(customer.phone)}
+        </a>
+      </div>
+
+      <AddOrder customerId={customer.id} products={products.map((p) => ({ id: p.id, name: p.name, price: p.price }))} />
+
+      <section className="card">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="font-bold">Em aberto</h2>
+          <span className="text-lg font-bold">{brl(bill?.total ?? 0)}</span>
+        </div>
+        {open.length === 0 && <p className="text-sm text-stone-400">Nada pendente 🎉</p>}
+        <ul className="divide-y divide-stone-100">
+          {open.map((o) => (
+            <li key={o.id} className="flex items-center justify-between py-2">
+              <div>
+                <div className="font-medium">
+                  {o.quantity}x {o.productName}
+                </div>
+                <div className="text-xs text-stone-400">
+                  {fmtDate(o.createdAt)} · {brl(o.unitPrice * o.quantity)}
+                </div>
+              </div>
+              <form action={deleteOrder}>
+                <input type="hidden" name="id" value={o.id} />
+                <Submit className="px-2 text-stone-400" confirm="Remover este item?">
+                  ✕
+                </Submit>
+              </form>
+            </li>
+          ))}
+        </ul>
+        {bill && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <a href={bill.waUrl} target="_blank" className="btn-wa">
+              Cobrar
+            </a>
+            <PayButton customerId={customer.id} name={customer.name} total={bill.total} />
+          </div>
+        )}
+      </section>
+
+      {customer.payments.length > 0 && (
+        <details className="card">
+          <summary className="cursor-pointer font-bold">Pagamentos ({customer.payments.length})</summary>
+          <ul className="mt-2 divide-y divide-stone-100 text-sm">
+            {customer.payments.map((p) => (
+              <li key={p.id} className="py-2">
+                <div className="flex justify-between">
+                  <span>
+                    {fmtDate(p.paidAt)} · {METHODS[p.method].icon} {METHODS[p.method].label}
+                  </span>
+                  <span className="font-semibold text-green-700">{brl(p.amount)}</span>
+                </div>
+                <div className="text-xs text-stone-400">
+                  {p.orders.map((o) => `${o.quantity}x ${o.productName}`).join(", ")}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      <details className="card">
+        <summary className="cursor-pointer font-bold">Editar cliente</summary>
+        <form action={updateCustomer} className="mt-3 space-y-3">
+          <input type="hidden" name="id" value={customer.id} />
+          <input name="name" className="input" defaultValue={customer.name} required />
+          <input name="phone" className="input" defaultValue={customer.phone} inputMode="tel" required />
+          <Submit className="btn w-full">Salvar</Submit>
+        </form>
+        <form action={deleteCustomer} className="mt-2">
+          <input type="hidden" name="id" value={customer.id} />
+          <Submit className="w-full py-2 text-sm text-red-600" confirm="Excluir cliente e todo o histórico?">
+            Excluir cliente
+          </Submit>
+        </form>
+      </details>
+    </div>
+  );
+}
