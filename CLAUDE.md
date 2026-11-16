@@ -36,6 +36,7 @@ npx next build         # compile check without touching the DB
 - An `Order` is one product line. It snapshots `productName` and `unitPrice`, so price changes never alter old debts. Lines added together in one cart share a `saleId`.
 - "Open debt" means orders with `paidAt = null`. `markPaid` settles **all** open orders of a customer in one `Payment` (with a `PaymentMethod`), inside a transaction. `undoPayment` reopens those orders and deletes the payment.
 - Phones are stored as digits with the country code (`55DDDNUMERO`) via `normalizePhone()`.
+- `Customer.type` is the customer's employment link ("Vínculo"): `ESTAGIARIO`, `JOVEM_APRENDIZ`, `CLT` or `EXTERNO` (default). Labels and badge colors live in `CUSTOMER_TYPES` (`lib/format.ts`); validate input with `isCustomerType()`. It is required when creating a customer (`CustomerTypePicker`).
 - `lib/billing.ts#getBills` builds each customer's charge: it groups open items, fills the message template placeholders (`{nome}`, `{itens}`, `{total}`, `{chave}`, `{pix}`) and builds the `wa.me` link.
 - `lib/pix.ts` generates the static BR Code (EMV fields and CRC16). `normalizePixKey` guesses the key type (email, random key, CPF, CNPJ or phone).
 

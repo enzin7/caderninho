@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { METHODS, normalizePhone, parsePrice, type Method } from "@/lib/format";
+import { isCustomerType, METHODS, normalizePhone, parsePrice, type Method } from "@/lib/format";
 import { brtNow } from "@/lib/month";
 import { COOKIE, sessionToken } from "@/lib/auth";
 
@@ -34,17 +34,19 @@ export async function login(_: string | null, fd: FormData) {
 export async function createCustomer(fd: FormData) {
   const name = s(fd, "name");
   const phone = normalizePhone(s(fd, "phone"));
-  if (!name || phone.length < 12) return;
-  const c = await db.customer.create({ data: { name, phone } });
+  const type = s(fd, "type");
+  if (!name || phone.length < 12 || !isCustomerType(type)) return;
+  const c = await db.customer.create({ data: { name, phone, type } });
   revalidatePath("/");
   redirect(`/clientes/${c.id}`);
 }
 
 export async function updateCustomer(fd: FormData) {
   const id = s(fd, "id");
+  const type = s(fd, "type");
   await db.customer.update({
     where: { id },
-    data: { name: s(fd, "name"), phone: normalizePhone(s(fd, "phone")) },
+    data: { name: s(fd, "name"), phone: normalizePhone(s(fd, "phone")), ...(isCustomerType(type) && { type }) },
   });
   refresh(id);
 }

@@ -31,5 +31,15 @@ export const METHODS = {
 } as const;
 export type Method = keyof typeof METHODS;
 
+/** vínculo do cliente com a empresa */
+export const CUSTOMER_TYPES = {
+  ESTAGIARIO: { label: "Estagiário", color: "bg-sky-100 text-sky-800" },
+  JOVEM_APRENDIZ: { label: "Jovem Aprendiz", color: "bg-violet-100 text-violet-800" },
+  CLT: { label: "CLT", color: "bg-emerald-100 text-emerald-800" },
+  EXTERNO: { label: "Externo", color: "bg-stone-100 text-stone-600" },
+} as const;
+export type CustomerType = keyof typeof CUSTOMER_TYPES;
+export const isCustomerType = (v: string): v is CustomerType => Object.hasOwn(CUSTOMER_TYPES, v);
+
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });

@@ -7,6 +7,8 @@ import { deleteCustomer, deleteOrder, updateCustomer } from "@/app/actions";
 import PayButton from "@/components/PayButton";
 import Submit from "@/components/Submit";
 import AddOrder from "@/components/AddOrder";
+import CustomerTypeBadge from "@/components/CustomerTypeBadge";
+import CustomerTypePicker from "@/components/CustomerTypePicker";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +36,9 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
         ‹ Clientes
       </Link>
       <div>
-        <h1 className="text-2xl font-bold">{customer.name}</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          {customer.name} <CustomerTypeBadge type={customer.type} />
+        </h1>
         <a href={`https://wa.me/${customer.phone}`} className="text-sm text-stone-500 underline">
           {prettyPhone(customer.phone)}
         </a>
@@ -105,6 +109,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
           <input type="hidden" name="id" value={customer.id} />
           <input name="name" className="input" defaultValue={customer.name} required />
           <input name="phone" className="input" defaultValue={customer.phone} inputMode="tel" required />
+          <CustomerTypePicker defaultValue={customer.type} />
           <Submit className="btn w-full">Salvar</Submit>
         </form>
         <form action={deleteCustomer} className="mt-2">

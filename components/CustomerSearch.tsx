@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { createCustomer } from "@/app/actions";
-import { brl, prettyPhone } from "@/lib/format";
+import { brl, prettyPhone, type CustomerType } from "@/lib/format";
 import Submit from "./Submit";
+import CustomerTypeBadge from "./CustomerTypeBadge";
+import CustomerTypePicker from "./CustomerTypePicker";
 
-type C = { id: string; name: string; phone: string; open: number };
+type C = { id: string; name: string; phone: string; type: CustomerType; open: number };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -42,7 +44,9 @@ export default function CustomerSearch({ customers }: { customers: C[] }) {
           className="card flex items-center justify-between active:bg-stone-50"
         >
           <div>
-            <div className="font-semibold">{c.name}</div>
+            <div className="flex items-center gap-2 font-semibold">
+              {c.name} <CustomerTypeBadge type={c.type} />
+            </div>
             <div className="text-sm text-stone-500">{prettyPhone(c.phone)}</div>
           </div>
           {c.open > 0 ? (
@@ -83,6 +87,7 @@ export default function CustomerSearch({ customers }: { customers: C[] }) {
               pattern="[\d\s\(\)+\-]{10,}"
             />
           </div>
+          <CustomerTypePicker />
           <div className="flex gap-2">
             <button type="button" className="btn-ghost flex-1" onClick={() => setCreating(false)}>
               Cancelar

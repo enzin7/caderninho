@@ -12,6 +12,7 @@ export default async function Clientes() {
     id: c.id,
     name: c.name,
     phone: c.phone,
+    type: c.type,
     open: c.orders.reduce((s, o) => s + o.quantity * o.unitPrice, 0),
   }));
   return (
