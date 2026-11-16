@@ -45,6 +45,14 @@ export const CUSTOMER_TYPES = {
   EXTERNO: { label: "Externo", color: "bg-stone-100 text-stone-600" },
 } as const;
 export type CustomerType = keyof typeof CUSTOMER_TYPES;
+export const EXPENSE_CATEGORIES = {
+  INGREDIENTE: { label: "Ingredientes", icon: "🥚", color: "bg-amber-500" },
+  EMBALAGEM: { label: "Embalagens", icon: "📦", color: "bg-sky-500" },
+  OUTRO: { label: "Outros", icon: "🧾", color: "bg-stone-400" },
+} as const;
+export type ExpenseCategory = keyof typeof EXPENSE_CATEGORIES;
+export const isExpenseCategory = (v: string): v is ExpenseCategory => Object.hasOwn(EXPENSE_CATEGORIES, v);
+
 export const isCustomerType = (v: string): v is CustomerType => Object.hasOwn(CUSTOMER_TYPES, v);
 
 export const fmtDate = (d: Date) =>

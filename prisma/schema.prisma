@@ -72,6 +72,23 @@ model Payment {
   @@index([paidAt])
 }
 
+enum ExpenseCategory {
+  INGREDIENTE
+  EMBALAGEM
+  OUTRO
+}
+
+model Expense {
+  id          Int             @id @default(autoincrement())
+  description String
+  amount      Int // centavos
+  category    ExpenseCategory @default(INGREDIENTE)
+  date        DateTime        @default(now()) // data da compra
+  createdAt   DateTime        @default(now())
+
+  @@index([date])
+}
+
 model Settings {
   id       Int    @id @default(1)
   pixKey   String @default("")

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function Financeiro({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const r = monthRange((await searchParams).m);
 
-  const [payments, openAgg, soldOrders] = await Promise.all([
+  const [payments, openAgg, soldOrders, expenseAgg] = await Promise.all([
     db.payment.findMany({
       where: { paidAt: { gte: r.start, lt: r.end } },
       include: { customer: { select: { name: true } } },
@@ -22,12 +22,15 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
       where: { createdAt: { gte: r.start, lt: r.end } },
       select: { quantity: true, unitPrice: true },
     }),
+    db.expense.aggregate({ where: { date: { gte: r.start, lt: r.end } }, _sum: { amount: true }, _count: true }),
   ]);
 
   const received = payments.reduce((s, p) => s + p.amount, 0);
   const toReceive = openAgg.reduce((s, o) => s + o.quantity * o.unitPrice, 0);
   const debtors = new Set(openAgg.map((o) => o.customerId)).size;
   const sold = soldOrders.reduce((s, o) => s + o.quantity * o.unitPrice, 0);
+  const spent = expenseAgg._sum.amount ?? 0;
+  const result = received - spent;
 
   const byMethod = (Object.keys(METHODS) as Method[])
     .map((m) => {
@@ -58,6 +61,16 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
           <div className="text-xs text-stone-500">Vendido no mês</div>
           <div className="text-xl font-bold">{brl(sold)}</div>
           <div className="text-xs text-stone-400">fiado + pago</div>
+        </div>
+        <Link href={`/despesas?m=${r.ym}`} className="card">
+          <div className="text-xs text-stone-500">Despesas no mês</div>
+          <div className="text-xl font-bold text-red-700">{brl(spent)}</div>
+          <div className="text-xs text-stone-400">{expenseAgg._count} lançamento(s) →</div>
+        </Link>
+        <div className="card">
+          <div className="text-xs text-stone-500">Resultado do mês</div>
+          <div className={`text-xl font-bold ${result < 0 ? "text-red-700" : "text-green-700"}`}>{brl(result)}</div>
+          <div className="text-xs text-stone-400">recebido − despesas</div>
         </div>
       </div>
 

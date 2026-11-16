@@ -4,7 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { isCustomerType, METHODS, normalizePhone, parsePrice, toId, type Method } from "@/lib/format";
+import {
+  isCustomerType,
+  isExpenseCategory,
+  METHODS,
+  normalizePhone,
+  parsePrice,
+  toId,
+  type Method,
+} from "@/lib/format";
 import { brtNow } from "@/lib/month";
 import { COOKIE, sessionToken } from "@/lib/auth";
 
@@ -17,6 +25,12 @@ function refresh(customerId?: number) {
   revalidatePath("/cobranca");
   revalidatePath("/financeiro");
   revalidatePath("/relatorios");
+}
+
+/** "YYYY-MM-DD" de um dia anterior -> meio-dia desse dia em Brasília; hoje/vazio/inválido -> agora */
+function dateOrNow(date?: string) {
+  const today = brtNow().toISOString().slice(0, 10);
+  return date && date !== today && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00-03:00`) : new Date();
 }
 
 export async function login(_: string | null, fd: FormData) {
@@ -74,9 +88,7 @@ export async function addSale(customerId: number, items: { productId: number; qu
   const lines = valid.filter((i) => byId.has(i.productId));
   if (!lines.length) return;
 
-  const today = brtNow().toISOString().slice(0, 10);
-  const createdAt =
-    date && date !== today && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00-03:00`) : new Date();
+  const createdAt = dateOrNow(date);
 
   // saleId = id do primeiro pedido da venda
   await db.$transaction(async (tx) => {
@@ -153,6 +165,25 @@ export async function toggleProduct(fd: FormData) {
   const p = await db.product.findUniqueOrThrow({ where: { id } });
   await db.product.update({ where: { id: p.id }, data: { active: !p.active } });
   revalidatePath("/produtos");
+}
+
+// ---------- despesas ----------
+export async function addExpense(fd: FormData) {
+  const description = s(fd, "description");
+  const amount = parsePrice(s(fd, "amount"));
+  const category = s(fd, "category");
+  if (!description || amount <= 0 || !isExpenseCategory(category)) return;
+  await db.expense.create({ data: { description, amount, category, date: dateOrNow(s(fd, "date")) } });
+  revalidatePath("/despesas");
+  revalidatePath("/financeiro");
+}
+
+export async function deleteExpense(fd: FormData) {
+  const id = n(fd, "id");
+  if (!id) return;
+  await db.expense.delete({ where: { id } });
+  revalidatePath("/despesas");
+  revalidatePath("/financeiro");
 }
 
 // ---------- config ----------

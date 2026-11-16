@@ -7,6 +7,7 @@ const items = [
   { href: "/", label: "Clientes", icon: "👥" },
   { href: "/produtos", label: "Produtos", icon: "🍫" },
   { href: "/cobranca", label: "Cobrança", icon: "📲" },
+  { href: "/despesas", label: "Despesas", icon: "🧾" },
   { href: "/financeiro", label: "Financeiro", icon: "💰" },
   { href: "/relatorios", label: "Relatórios", icon: "📊" },
 ];
@@ -26,14 +27,14 @@ export default function Nav() {
         ⚙️
       </Link>
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto grid max-w-lg grid-cols-5">
+        <div className="mx-auto grid max-w-lg grid-cols-6">
           {items.map((i) => {
             const active = i.href === "/" ? path === "/" || path.startsWith("/clientes") : path.startsWith(i.href);
             return (
               <Link
                 key={i.href}
                 href={i.href}
-                className={`flex flex-col items-center py-2.5 text-[11px] font-medium ${active ? "text-choco" : "text-stone-400"}`}
+                className={`flex flex-col items-center py-2.5 text-[10px] font-medium ${active ? "text-choco" : "text-stone-400"}`}
               >
                 <span className={`text-xl ${active ? "" : "opacity-60 grayscale"}`}>{i.icon}</span>
                 {i.label}
