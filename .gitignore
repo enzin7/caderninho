@@ -4,3 +4,6 @@ node_modules
 !.env.example
 next-env.d.ts
 *.tsbuildinfo
+
+# dados reais de clientes (nomes/telefones) - nunca commitar
+prisma/dados/
