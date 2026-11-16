@@ -43,6 +43,8 @@ npx next build         # compile check without touching the DB
 - Phones are stored as digits with the country code (`55DDDNUMERO`) via `normalizePhone()`.
 - `Customer.type` is the customer's employment link ("Vínculo"): `ESTAGIARIO`, `JOVEM_APRENDIZ`, `CLT` or `EXTERNO` (default). Labels and badge colors live in `CUSTOMER_TYPES` (`lib/format.ts`); validate input with `isCustomerType()`. It is required when creating a customer (`CustomerTypePicker`).
 - `lib/billing.ts#getBills` builds each customer's charge: it groups open items, fills the message template placeholders (`{nome}`, `{itens}`, `{total}`, `{chave}`, `{pix}`) and builds the `wa.me` link.
+- Charges go out as **two WhatsApp messages**: `wa.me` can only prefill one, so `{pix}` becomes `PIX_NEXT_NOTICE` in `Bill.message`, and `Bill.pix` (the bare copia-e-cola code) is copied to the clipboard by `components/SendBill.tsx` in the same tap that opens WhatsApp; the user sends the charge, then pastes and sends the code. All "send" buttons must use `SendBill`.
+- `SendBill` calls `onSent` in a `setTimeout`: updating state synchronously inside the click re-renders "Enviar próximo" with the **next** customer's `href` before the browser navigates, which opened the wrong person's chat.
 - `lib/pix.ts` generates the static BR Code (EMV fields and CRC16). `normalizePixKey` guesses the key type (email, random key, CPF, CNPJ or phone).
 
 ### Time zone

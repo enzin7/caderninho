@@ -35,7 +35,8 @@ export default async function Config() {
         <h2 className="font-bold">Mensagem de cobrança</h2>
         <p className="text-xs text-stone-500">
           Variáveis: <code>{"{nome}"}</code> <code>{"{itens}"}</code> <code>{"{total}"}</code> <code>{"{chave}"}</code>{" "}
-          <code>{"{pix}"}</code> (copia e cola já com o valor)
+          <code>{"{pix}"}</code> (vira o aviso “o código vem na próxima mensagem”: o copia e cola, já com o valor, é
+          copiado ao tocar em Enviar e vai sozinho numa 2ª mensagem, para o cliente copiar fácil)
         </p>
         <textarea name="template" className="input min-h-64 font-mono text-sm" defaultValue={s.template} />
       </section>

@@ -6,6 +6,7 @@ import type { Bill } from "@/lib/billing";
 import { brl } from "@/lib/format";
 import { brtNow } from "@/lib/month";
 import PayButton from "./PayButton";
+import SendBill from "./SendBill";
 
 // por mês, no fuso de Brasília
 const monthKey = () => "bf_sent_" + brtNow().toISOString().slice(0, 7);
@@ -57,9 +58,21 @@ export default function ChargeAll({ bills }: { bills: Bill[] }) {
   return (
     <div className="space-y-3">
       {next ? (
-        <a href={next.waUrl} target="_blank" onClick={() => mark(next.id)} className="btn-wa w-full py-4 text-lg">
-          Enviar próximo: {next.name.split(" ")[0]} ({done + 1}/{bills.length})
-        </a>
+        <>
+          <SendBill
+            waUrl={next.waUrl}
+            pix={next.pix}
+            onSent={() => mark(next.id)}
+            className="btn-wa w-full py-4 text-lg"
+          >
+            Enviar próximo: {next.name.split(" ")[0]} ({done + 1}/{bills.length})
+          </SendBill>
+          {next.pix && (
+            <p className="text-center text-xs text-stone-500">
+              O código PIX já fica copiado: no WhatsApp, envie a cobrança e depois cole e envie o código.
+            </p>
+          )}
+        </>
       ) : (
         <div className="card text-center text-sm text-green-700">✓ Todas as cobranças enviadas este mês</div>
       )}
@@ -84,13 +97,22 @@ export default function ChargeAll({ bills }: { bills: Bill[] }) {
             <button className="btn-ghost px-2 text-sm" onClick={() => setPreview(preview === b.id ? null : b.id)}>
               Ver msg
             </button>
-            <a href={b.waUrl} target="_blank" onClick={() => mark(b.id)} className="btn-wa px-2 text-sm">
+            <SendBill waUrl={b.waUrl} pix={b.pix} onSent={() => mark(b.id)} className="btn-wa px-2 text-sm">
               Enviar
-            </a>
+            </SendBill>
             <PayButton customerId={b.id} name={b.name} total={b.total} className="btn w-full px-2 text-sm" />
           </div>
           {preview === b.id && (
-            <pre className="whitespace-pre-wrap break-all rounded-xl bg-stone-100 p-3 text-xs">{b.message}</pre>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-stone-500">1ª mensagem</div>
+              <pre className="whitespace-pre-wrap break-all rounded-xl bg-stone-100 p-3 text-xs">{b.message}</pre>
+              {b.pix && (
+                <>
+                  <div className="text-xs font-semibold text-stone-500">2ª mensagem (copiada ao enviar)</div>
+                  <pre className="whitespace-pre-wrap break-all rounded-xl bg-stone-100 p-3 text-xs">{b.pix}</pre>
+                </>
+              )}
+            </div>
           )}
         </div>
       ))}

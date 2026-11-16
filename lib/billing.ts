@@ -8,9 +8,15 @@ export type Bill = {
   phone: string;
   total: number;
   count: number;
+  /** 1ª mensagem (cobrança); no lugar de {pix} vai um aviso de que o código vem a seguir */
   message: string;
+  /** 2ª mensagem: só o código PIX copia e cola ("" se não há chave configurada) */
+  pix: string;
   waUrl: string;
 };
+
+/** texto que substitui {pix} na 1ª mensagem: o código vai sozinho na 2ª, para copiar fácil */
+export const PIX_NEXT_NOTICE = "👇 _o código vem na próxima mensagem, é só copiar_";
 
 export async function getBills(customerId?: number): Promise<Bill[]> {
   const [settings, customers] = await Promise.all([
@@ -42,7 +48,7 @@ export async function getBills(customerId?: number): Promise<Bill[]> {
       .replaceAll("{itens}", itens)
       .replaceAll("{total}", brl(total))
       .replaceAll("{chave}", settings.pixKey)
-      .replaceAll("{pix}", pix);
+      .replaceAll("{pix}", pix ? PIX_NEXT_NOTICE : "");
     return {
       id: c.id,
       name: c.name,
@@ -50,6 +56,7 @@ export async function getBills(customerId?: number): Promise<Bill[]> {
       total,
       count: c.orders.length,
       message,
+      pix,
       waUrl: `https://wa.me/${c.phone}?text=${encodeURIComponent(message)}`,
     };
   });

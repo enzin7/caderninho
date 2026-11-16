@@ -5,6 +5,7 @@ import { getBills } from "@/lib/billing";
 import { brl, fmtDate, METHODS, prettyPhone, toId } from "@/lib/format";
 import { deleteCustomer, deleteOrder, updateCustomer } from "@/app/actions";
 import PayButton from "@/components/PayButton";
+import SendBill from "@/components/SendBill";
 import Submit from "@/components/Submit";
 import AddOrder from "@/components/AddOrder";
 import CustomerTypeBadge from "@/components/CustomerTypeBadge";
@@ -75,9 +76,9 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
         </ul>
         {bill && (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <a href={bill.waUrl} target="_blank" className="btn-wa">
+            <SendBill waUrl={bill.waUrl} pix={bill.pix} className="btn-wa">
               Cobrar
-            </a>
+            </SendBill>
             <PayButton customerId={customer.id} name={customer.name} total={bill.total} />
           </div>
         )}
