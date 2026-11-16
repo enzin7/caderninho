@@ -22,6 +22,7 @@ npx next build         # compile check without touching the DB
 - `npm run build` runs `prisma db push` **against the DB in DATABASE_URL** before `next build`. Don't run it locally against the production database by accident.
 - There is no test suite.
 - `package.json#allowScripts` approves Prisma's install scripts **pinned to 6.19.3**. When upgrading Prisma, re-run `npm approve-scripts @prisma/client @prisma/engines prisma` (and drop the old entries), or npm warns and skips them.
+- `vercel.json` wraps Vercel's install/build commands in `env -u npm_config_cache_dir ...`: Vercel sets that variable, which npm doesn't recognize (it ignores it and prints `Unknown env config "cache-dir"`). Unsetting it changes nothing else.
 - ESLint is v10. `package.json#overrides` forces `eslint-plugin-react`, `-import` and `-jsx-a11y` (whose peer range still stops at v9) to use it; they work fine. Remove an override once that plugin declares v10 support.
 - After editing `prisma/schema.prisma`, run `npx prisma db push` (it also regenerates the client).
 
