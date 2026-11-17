@@ -9,7 +9,7 @@ import {
   isCustomerType,
   isExpenseCategory,
   METHODS,
-  parseOptionalPhone,
+  checkPhone,
   parsePrice,
   toId,
   type Method,
@@ -89,36 +89,59 @@ export async function login(_: string | null, fd: FormData) {
 }
 
 // ---------- clientes ----------
-export async function createCustomer(fd: FormData): Promise<ActionResult> {
-  const name = s(fd, "name");
-  const phone = parseOptionalPhone(s(fd, "phone")); // "" = sem WhatsApp
+/** Valida nome, WhatsApp e vínculo do formulário de cliente; erro já aponta o campo. */
+function readCustomer(fd: FormData) {
+  const name = s(fd, "name").replace(/\s+/g, " ");
   const type = s(fd, "type");
-  if (!name) return fail("Informe o nome do cliente.");
-  if (phone === null) return fail("WhatsApp inválido: use DDD + número (ex.: 34 99999-9999) ou deixe em branco.");
-  if (!isCustomerType(type)) return fail("Escolha o vínculo do cliente.");
+  if (!name) return fail("Informe o nome do cliente.", "name");
+  if (name.length < 2) return fail("Nome curto demais: digite pelo menos 2 letras.", "name");
+  const phone = checkPhone(s(fd, "phone"));
+  if ("error" in phone) return fail(phone.error, "phone");
+  if (!isCustomerType(type))
+    return fail("Escolha o vínculo do cliente (Estagiário, Jovem Aprendiz, CLT, Supervisor ou Externo).", "type");
+  return { name, phone: phone.phone, type };
+}
+
+/** Já existe outro cliente com esse nome (sem diferenciar maiúsculas/acentos de digitação)? */
+const sameName = (name: string, exceptId?: number) =>
+  db.customer.findFirst({
+    where: { name: { equals: name, mode: "insensitive" }, ...(exceptId && { id: { not: exceptId } }) },
+    select: { id: true },
+  });
+
+export async function createCustomer(fd: FormData): Promise<ActionResult> {
+  const c = readCustomer(fd);
+  if ("ok" in c) return c;
   return attempt(async () => {
-    const c = await db.customer.create({ data: { name, phone, type } });
+    const dup = await sameName(c.name);
+    const created = await db.customer.create({ data: c });
     revalidatePath("/");
-    return success(`${name} cadastrado(a).`, { redirectTo: `/clientes/${c.id}` });
+    const msg = `Cliente ${c.name} cadastrado com sucesso!`;
+    return dup
+      ? {
+          ok: true,
+          kind: "warning",
+          msg: `${msg} Atenção: já existia outro cliente com o nome ${c.name}. Se for a mesma pessoa, exclua um dos dois.`,
+          redirectTo: `/clientes/${created.id}`,
+        }
+      : success(c.phone ? msg : `${msg} Sem WhatsApp: dá para adicionar depois em Editar cliente.`, {
+          redirectTo: `/clientes/${created.id}`,
+        });
   });
 }
 
 export async function updateCustomer(fd: FormData): Promise<ActionResult> {
   const id = n(fd, "id");
   if (!id) return fail("Cliente inválido. Atualize a tela.");
-  const name = s(fd, "name");
-  const phone = parseOptionalPhone(s(fd, "phone")); // inválido (null) = mantém o atual
-  const type = s(fd, "type");
-  if (!name) return fail("Informe o nome do cliente.");
+  const c = readCustomer(fd);
+  if ("ok" in c) return c; // nada é salvo se algum campo estiver errado
   return attempt(async () => {
-    await db.customer.update({
-      where: { id },
-      data: { name, ...(phone !== null && { phone }), ...(isCustomerType(type) && { type }) },
-    });
+    const dup = await sameName(c.name, id);
+    await db.customer.update({ where: { id }, data: c });
     refresh(id);
-    if (phone === null)
-      return { ok: true, kind: "warning", msg: "Dados salvos, mas o WhatsApp é inválido e não foi alterado." };
-    return success("Cliente atualizado.");
+    return dup
+      ? { ok: true, kind: "warning", msg: `Dados de ${c.name} salvos. Atenção: existe outro cliente com o mesmo nome.` }
+      : success(`Dados de ${c.name} salvos com sucesso!`);
   });
 }
 
@@ -252,8 +275,8 @@ export async function undoPayment(fd: FormData): Promise<ActionResult> {
 export async function saveProduct(fd: FormData): Promise<ActionResult> {
   const id = n(fd, "id");
   const data = { name: s(fd, "name"), price: parsePrice(s(fd, "price")) };
-  if (!data.name) return fail("Informe o nome do produto.");
-  if (data.price <= 0) return fail("Preço inválido. Use, por exemplo, 8,00.");
+  if (!data.name) return fail("Informe o nome do produto.", "name");
+  if (data.price <= 0) return fail("Preço inválido: digite o valor em reais, ex.: 8,00.", "price");
   return attempt(async () => {
     if (id) await db.product.update({ where: { id }, data });
     else await db.product.create({ data });
@@ -278,9 +301,10 @@ export async function addExpense(fd: FormData): Promise<ActionResult> {
   const description = s(fd, "description");
   const amount = parsePrice(s(fd, "amount"));
   const category = s(fd, "category");
-  if (!description) return fail("Diga o que foi comprado.");
-  if (amount <= 0) return fail("Valor inválido. Use, por exemplo, 42,90.");
-  if (!isExpenseCategory(category)) return fail("Escolha a categoria.");
+  if (!description) return fail("Diga o que foi comprado, ex.: Chocolate 1kg.", "description");
+  if (amount <= 0) return fail("Valor inválido: digite quanto custou em reais, ex.: 42,90.", "amount");
+  if (!isExpenseCategory(category))
+    return fail("Escolha a categoria (Ingredientes, Embalagens ou Outros).", "category");
   return attempt(async () => {
     await db.expense.create({ data: { description, amount, category, date: dateOrNow(s(fd, "date")) } });
     revalidatePath("/despesas");

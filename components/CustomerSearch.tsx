@@ -88,7 +88,7 @@ export default function CustomerSearch({ customers }: { customers: C[] }) {
               inputMode="tel"
               placeholder="34 99999-9999"
               defaultValue={looksLikePhone ? q : ""}
-              pattern="[\d\s\(\)+\-]{10,}"
+              autoComplete="tel-national"
             />
           </div>
           <CustomerTypePicker />

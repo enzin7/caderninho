@@ -17,21 +17,48 @@ export function parsePrice(v: string) {
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
 }
 
-/** só dígitos, com 55 na frente */
-export function normalizePhone(v: string) {
-  let d = v.replace(/\D/g, "");
-  if (d.length === 10 || d.length === 11) d = "55" + d;
-  return d;
-}
+/** DDDs válidos no Brasil (Anatel) */
+const DDDS = new Set(
+  "11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99".split(
+    " ",
+  ),
+);
+
+const fmtLocal = (n: string) => (n.length > 4 ? `${n.slice(0, -4)}-${n.slice(-4)}` : n);
 
 /**
- * Telefone opcional do formulário: "" (sem WhatsApp) | "55DDDNUMERO" (válido) | null (inválido).
- * Cliente sem telefone é gravado com "".
+ * Telefone opcional do formulário. Devolve `{ phone }` ("" = sem WhatsApp, senão "55DDDNUMERO")
+ * ou `{ error }` explicando o que está errado, com exemplo a partir do que foi digitado.
  */
-export function parseOptionalPhone(v: string): string | null {
-  if (!v.replace(/\D/g, "")) return "";
-  const d = normalizePhone(v);
-  return /^55\d{10,11}$/.test(d) ? d : null;
+export function checkPhone(raw: string): { phone: string } | { error: string } {
+  const v = raw.trim();
+  if (!v) return { phone: "" };
+  if (/[a-zA-Z]/.test(v)) return { error: "O WhatsApp tem letras. Digite só números, ex.: 34 99999-9999." };
+  let d = v.replace(/\D/g, "").replace(/^0+/, ""); // "034 ..." -> "34 ..."
+  if (!d) return { error: "Digite o número do WhatsApp com DDD, ex.: 34 99999-9999, ou deixe em branco." };
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) d = d.slice(2); // +55 do Brasil
+
+  const n = d.length;
+  if (n < 8) return { error: `Número curto demais: tem ${n} dígito(s). Digite DDD + número, ex.: 34 99999-9999.` };
+  if (n === 8 || n === 9)
+    return { error: `Faltou o DDD: digite os 2 números da cidade antes, ex.: 34 ${fmtLocal(d)}.` };
+  if (n > 11)
+    return {
+      error: `Número longo demais: tem ${n} dígitos. O certo é DDD + número (11 dígitos no celular), ex.: 34 99999-9999.`,
+    };
+
+  const ddd = d.slice(0, 2);
+  const local = d.slice(2);
+  if (!DDDS.has(ddd)) return { error: `O DDD ${ddd} não existe. Confira os 2 primeiros números (ex.: 34).` };
+  if (n === 11 && local[0] !== "9")
+    return {
+      error: `Celular com 11 dígitos começa com 9 depois do DDD (ex.: ${ddd} 9${fmtLocal(local.slice(1))}). Confira o número.`,
+    };
+  if (n === 10 && /[6-9]/.test(local[0]))
+    return {
+      error: `Parece celular sem o 9: depois do DDD vem o 9 e mais 8 números. Ex.: ${ddd} 9${fmtLocal(local)}.`,
+    };
+  return { phone: "55" + d }; // 11 dígitos = celular; 10 começando com 2-5 = fixo (WhatsApp Business)
 }
 
 export function prettyPhone(d: string) {

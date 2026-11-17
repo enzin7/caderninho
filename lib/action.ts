@@ -6,12 +6,14 @@ export type ActionResult = {
   kind?: ToastKind;
   /** navegar para cá depois de mostrar o aviso */
   redirectTo?: string;
+  /** `name` do campo com erro: o formulário foca e marca em vermelho */
+  field?: string;
 };
 
 export type ToastKind = "success" | "error" | "warning" | "info";
 
 export const success = (msg: string, extra?: Partial<ActionResult>): ActionResult => ({ ok: true, msg, ...extra });
-export const fail = (msg: string): ActionResult => ({ ok: false, msg });
+export const fail = (msg: string, field?: string): ActionResult => ({ ok: false, msg, field });
 
 const EVENT = "bf-toast";
 export type ToastDetail = { msg: string; kind: ToastKind };

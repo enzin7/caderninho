@@ -25,6 +25,18 @@ input[type="date"]::-webkit-date-and-time-value {
   min-height: 1.5em; /* iOS: sem isso o campo encolhe quando vazio */
 }
 
+/* campo com erro (marcado pelo ActionForm) */
+[aria-invalid="true"].input,
+.input[aria-invalid="true"] {
+  border-color: var(--color-red-500);
+  box-shadow: 0 0 0 3px var(--color-red-100);
+}
+fieldset[aria-invalid="true"] {
+  border-radius: 0.75rem;
+  outline: 2px solid var(--color-red-500);
+  outline-offset: 4px;
+}
+
 @layer components {
   .input {
     @apply w-full min-w-0 rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-choco-light focus:ring-2 focus:ring-amber-200;

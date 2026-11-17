@@ -133,7 +133,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
               defaultValue={customer.phone ? prettyPhone(customer.phone) : ""}
               placeholder="34 99999-9999"
               inputMode="tel"
-              pattern="[\d\s\(\)+\-]{10,}"
+              autoComplete="tel-national"
             />
           </div>
           <CustomerTypePicker defaultValue={customer.type} />
