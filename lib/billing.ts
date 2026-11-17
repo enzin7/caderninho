@@ -1,5 +1,5 @@
 import { db, getSettings } from "./db";
-import { brl } from "./format";
+import { brl, waLink } from "./format";
 import { pixPayload } from "./pix";
 
 export type Bill = {
@@ -57,7 +57,7 @@ export async function getBills(customerId?: number): Promise<Bill[]> {
       count: c.orders.length,
       message,
       pix,
-      waUrl: `https://wa.me/${c.phone}?text=${encodeURIComponent(message)}`,
+      waUrl: waLink(c.phone, message),
     };
   });
 }

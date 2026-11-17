@@ -47,7 +47,9 @@ export default function CustomerSearch({ customers }: { customers: C[] }) {
             <div className="flex items-center gap-2 font-semibold">
               {c.name} <CustomerTypeBadge type={c.type} />
             </div>
-            <div className="text-sm text-stone-500">{prettyPhone(c.phone)}</div>
+            <div className={`text-sm ${c.phone ? "text-stone-500" : "text-stone-400 italic"}`}>
+              {prettyPhone(c.phone)}
+            </div>
           </div>
           {c.open > 0 ? (
             <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-800">
@@ -76,11 +78,12 @@ export default function CustomerSearch({ customers }: { customers: C[] }) {
             <input name="name" className="input" required defaultValue={looksLikePhone ? "" : q} />
           </div>
           <div>
-            <label className="label">WhatsApp (com DDD)</label>
+            <label className="label">
+              WhatsApp com DDD <span className="font-normal text-stone-400">(opcional)</span>
+            </label>
             <input
               name="phone"
               className="input"
-              required
               inputMode="tel"
               placeholder="34 99999-9999"
               defaultValue={looksLikePhone ? q : ""}

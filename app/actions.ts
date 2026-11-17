@@ -8,7 +8,7 @@ import {
   isCustomerType,
   isExpenseCategory,
   METHODS,
-  normalizePhone,
+  parseOptionalPhone,
   parsePrice,
   toId,
   type Method,
@@ -48,9 +48,9 @@ export async function login(_: string | null, fd: FormData) {
 // ---------- clientes ----------
 export async function createCustomer(fd: FormData) {
   const name = s(fd, "name");
-  const phone = normalizePhone(s(fd, "phone"));
+  const phone = parseOptionalPhone(s(fd, "phone")); // "" = sem WhatsApp
   const type = s(fd, "type");
-  if (!name || phone.length < 12 || !isCustomerType(type)) return;
+  if (!name || phone === null || !isCustomerType(type)) return;
   const c = await db.customer.create({ data: { name, phone, type } });
   revalidatePath("/");
   redirect(`/clientes/${c.id}`);
@@ -59,10 +59,16 @@ export async function createCustomer(fd: FormData) {
 export async function updateCustomer(fd: FormData) {
   const id = n(fd, "id");
   if (!id) return;
+  const name = s(fd, "name");
+  const phone = parseOptionalPhone(s(fd, "phone")); // inválido (null) = mantém o atual
   const type = s(fd, "type");
   await db.customer.update({
     where: { id },
-    data: { name: s(fd, "name"), phone: normalizePhone(s(fd, "phone")), ...(isCustomerType(type) && { type }) },
+    data: {
+      ...(name && { name }),
+      ...(phone !== null && { phone }),
+      ...(isCustomerType(type) && { type }),
+    },
   });
   refresh(id);
 }
@@ -76,7 +82,16 @@ export async function deleteCustomer(fd: FormData) {
 }
 
 // ---------- pedidos (carrinho) ----------
-export async function addSale(customerId: number, items: { productId: number; quantity: number }[], date?: string) {
+/**
+ * Lança uma venda. Sem `paidWith` vira fiado (em aberto); com `paidWith` (ex.: "DINHEIRO")
+ * já nasce paga: cria o pagamento só destes itens, na data da venda.
+ */
+export async function addSale(
+  customerId: number,
+  items: { productId: number; quantity: number }[],
+  date?: string,
+  paidWith?: string,
+) {
   const cid = toId(customerId);
   if (!cid || !Array.isArray(items)) return;
   const valid = items
@@ -89,6 +104,7 @@ export async function addSale(customerId: number, items: { productId: number; qu
   if (!lines.length) return;
 
   const createdAt = dateOrNow(date);
+  const method = paidWith && Object.hasOwn(METHODS, paidWith) ? (paidWith as Method) : null;
 
   // saleId = id do primeiro pedido da venda
   await db.$transaction(async (tx) => {
@@ -107,7 +123,18 @@ export async function addSale(customerId: number, items: { productId: number; qu
       }),
     });
     const ids = created.map((o) => o.id);
-    await tx.order.updateMany({ where: { id: { in: ids } }, data: { saleId: Math.min(...ids) } });
+    let payment: { id: number } | null = null;
+    if (method) {
+      const amount = lines.reduce((sum, i) => sum + byId.get(i.productId)!.price * i.quantity, 0);
+      payment = await tx.payment.create({
+        data: { customerId: cid, amount, method, paidAt: createdAt },
+        select: { id: true },
+      });
+    }
+    await tx.order.updateMany({
+      where: { id: { in: ids } },
+      data: { saleId: Math.min(...ids), ...(payment && { paidAt: createdAt, paymentId: payment.id }) },
+    });
   });
   refresh(cid);
 }

@@ -6,8 +6,9 @@ export default function CustomerTypePicker({ defaultValue }: { defaultValue?: Cu
     <fieldset>
       <legend className="label">Vínculo</legend>
       <div className="grid grid-cols-2 gap-2">
-        {(Object.keys(CUSTOMER_TYPES) as CustomerType[]).map((t) => (
-          <label key={t} className="cursor-pointer">
+        {(Object.keys(CUSTOMER_TYPES) as CustomerType[]).map((t, i, all) => (
+          // quantidade ímpar: o último ocupa a linha inteira
+          <label key={t} className={`cursor-pointer ${all.length % 2 && i === all.length - 1 ? "col-span-2" : ""}`}>
             <input
               type="radio"
               name="type"

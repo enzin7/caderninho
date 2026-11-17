@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getBills } from "@/lib/billing";
-import { brl, fmtDate, METHODS, prettyPhone, toId } from "@/lib/format";
+import { brl, fmtDate, METHODS, prettyPhone, toId, waLink } from "@/lib/format";
 import { deleteCustomer, deleteOrder, updateCustomer } from "@/app/actions";
 import PayButton from "@/components/PayButton";
 import SendBill from "@/components/SendBill";
@@ -41,9 +41,13 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
         <h1 className="flex items-center gap-2 text-2xl font-bold">
           {customer.name} <CustomerTypeBadge type={customer.type} />
         </h1>
-        <a href={`https://wa.me/${customer.phone}`} className="text-sm text-stone-500 underline">
-          {prettyPhone(customer.phone)}
-        </a>
+        {customer.phone ? (
+          <a href={waLink(customer.phone)} className="text-sm text-stone-500 underline">
+            {prettyPhone(customer.phone)}
+          </a>
+        ) : (
+          <span className="text-sm text-stone-400 italic">Sem WhatsApp</span>
+        )}
       </div>
 
       <AddOrder customerId={customer.id} products={products.map((p) => ({ id: p.id, name: p.name, price: p.price }))} />
@@ -82,6 +86,11 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
             <PayButton customerId={customer.id} name={customer.name} total={bill.total} />
           </div>
         )}
+        {bill && !customer.phone && (
+          <p className="mt-2 text-xs text-stone-400">
+            Sem WhatsApp cadastrado: o Cobrar abre o WhatsApp para você escolher o contato.
+          </p>
+        )}
       </section>
 
       {customer.payments.length > 0 && (
@@ -109,8 +118,23 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
         <summary className="cursor-pointer font-bold">Editar cliente</summary>
         <form action={updateCustomer} className="mt-3 space-y-3">
           <input type="hidden" name="id" value={customer.id} />
-          <input name="name" className="input" defaultValue={customer.name} required />
-          <input name="phone" className="input" defaultValue={customer.phone} inputMode="tel" required />
+          <div>
+            <label className="label">Nome</label>
+            <input name="name" className="input" defaultValue={customer.name} required />
+          </div>
+          <div>
+            <label className="label">
+              WhatsApp com DDD <span className="font-normal text-stone-400">(opcional)</span>
+            </label>
+            <input
+              name="phone"
+              className="input"
+              defaultValue={customer.phone ? prettyPhone(customer.phone) : ""}
+              placeholder="34 99999-9999"
+              inputMode="tel"
+              pattern="[\d\s\(\)+\-]{10,}"
+            />
+          </div>
           <CustomerTypePicker defaultValue={customer.type} />
           <Submit className="btn w-full">Salvar</Submit>
         </form>
