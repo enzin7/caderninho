@@ -6,6 +6,7 @@ import MonthNav from "@/components/MonthNav";
 import Submit from "@/components/Submit";
 import ExpenseBreakdown from "@/components/ExpenseBreakdown";
 import ExpenseList from "@/components/ExpenseList";
+import ActionForm from "@/components/ActionForm";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         <div className="text-sm opacity-80">{expenses.length} despesa(s)</div>
       </div>
 
-      <form action={addExpense} className="card space-y-3">
+      <ActionForm action={addExpense} resetOnSuccess className="card space-y-3">
         <h2 className="font-bold">Nova despesa</h2>
         <div>
           <label className="label" htmlFor="exp-desc">
@@ -104,7 +105,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
           </div>
         </fieldset>
         <Submit className="btn w-full">Lançar despesa</Submit>
-      </form>
+      </ActionForm>
 
       {total > 0 && (
         <section className="card space-y-3">

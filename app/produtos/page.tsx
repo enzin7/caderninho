@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { brl } from "@/lib/format";
 import { saveProduct, toggleProduct } from "@/app/actions";
 import Submit from "@/components/Submit";
+import ActionForm from "@/components/ActionForm";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +12,12 @@ export default async function Produtos() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Produtos</h1>
 
-      <form action={saveProduct} className="card space-y-3">
+      <ActionForm action={saveProduct} resetOnSuccess className="card space-y-3">
         <h2 className="font-bold">Novo produto</h2>
         <input name="name" className="input" placeholder="Ex: Brownie tradicional" required />
         <input name="price" className="input" placeholder="Preço (ex: 8,00)" inputMode="decimal" required />
         <Submit className="btn w-full">Cadastrar</Submit>
-      </form>
+      </ActionForm>
 
       {products.map((p) => (
         <details key={p.id} className={`card ${p.active ? "" : "opacity-50"}`}>
@@ -26,7 +27,7 @@ export default async function Produtos() {
             </span>
             <span className="font-bold">{brl(p.price)}</span>
           </summary>
-          <form action={saveProduct} className="mt-3 space-y-2">
+          <ActionForm action={saveProduct} className="mt-3 space-y-2">
             <input type="hidden" name="id" value={p.id} />
             <input name="name" className="input" defaultValue={p.name} required />
             <input
@@ -37,11 +38,11 @@ export default async function Produtos() {
               required
             />
             <Submit className="btn w-full">Salvar</Submit>
-          </form>
-          <form action={toggleProduct} className="mt-2">
+          </ActionForm>
+          <ActionForm action={toggleProduct} className="mt-2">
             <input type="hidden" name="id" value={p.id} />
             <Submit className="w-full py-2 text-sm text-stone-500">{p.active ? "Desativar" : "Reativar"}</Submit>
-          </form>
+          </ActionForm>
         </details>
       ))}
     </div>

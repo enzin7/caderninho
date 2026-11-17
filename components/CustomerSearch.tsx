@@ -7,6 +7,7 @@ import { brl, prettyPhone, type CustomerType } from "@/lib/format";
 import Submit from "./Submit";
 import CustomerTypeBadge from "./CustomerTypeBadge";
 import CustomerTypePicker from "./CustomerTypePicker";
+import ActionForm from "./ActionForm";
 
 type C = { id: number; name: string; phone: string; type: CustomerType; open: number };
 
@@ -71,7 +72,7 @@ export default function CustomerSearch({ customers }: { customers: C[] }) {
       )}
 
       {creating ? (
-        <form action={createCustomer} className="card space-y-3">
+        <ActionForm action={createCustomer} className="card space-y-3">
           <h2 className="font-bold">Novo cliente</h2>
           <div>
             <label className="label">Nome</label>
@@ -97,7 +98,7 @@ export default function CustomerSearch({ customers }: { customers: C[] }) {
             </button>
             <Submit className="btn flex-1">Salvar</Submit>
           </div>
-        </form>
+        </ActionForm>
       ) : (
         results.length > 0 && (
           <button className="btn-ghost w-full" onClick={() => setCreating(true)}>

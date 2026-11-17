@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { markPaid } from "@/app/actions";
 import { brl, METHODS, type Method } from "@/lib/format";
+import { OFFLINE_MSG, toast, toastResult, type ActionResult } from "@/lib/action";
 
 export default function PayButton({
   customerId,
@@ -23,8 +24,15 @@ export default function PayButton({
     fd.set("customerId", String(customerId));
     fd.set("method", method);
     start(async () => {
-      await markPaid(fd);
-      setOpen(false);
+      let r: ActionResult;
+      try {
+        r = await markPaid(fd);
+      } catch {
+        toast(OFFLINE_MSG, "error");
+        return; // deixa aberto para tentar de novo
+      }
+      toastResult(r);
+      if (r.ok) setOpen(false);
     });
   }
 

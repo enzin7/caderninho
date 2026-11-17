@@ -1,0 +1,56 @@
+"use client";
+
+import { createContext, useContext, useRef, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { OFFLINE_MSG, toast, toastResult, type ActionResult } from "@/lib/action";
+
+const PendingCtx = createContext<boolean | null>(null);
+/** `true` enquanto o ActionForm em volta está enviando (null fora de um ActionForm). */
+export const useActionPending = () => useContext(PendingCtx);
+
+/**
+ * Formulário que chama uma server action que devolve ActionResult e mostra o aviso
+ * de sucesso/erro. Só limpa os campos com sucesso e `resetOnSuccess` (erro mantém o
+ * que foi digitado). Se a ação devolver `redirectTo`, navega para lá.
+ */
+export default function ActionForm({
+  action,
+  resetOnSuccess = false,
+  className,
+  children,
+}: {
+  action: (fd: FormData) => Promise<ActionResult>;
+  resetOnSuccess?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const ref = useRef<HTMLFormElement>(null);
+
+  return (
+    <form
+      ref={ref}
+      className={className}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pending) return;
+        const fd = new FormData(e.currentTarget);
+        start(async () => {
+          let r: ActionResult;
+          try {
+            r = await action(fd);
+          } catch {
+            toast(OFFLINE_MSG, "error");
+            return;
+          }
+          toastResult(r);
+          if (r.ok && resetOnSuccess) ref.current?.reset();
+          if (r.redirectTo) router.push(r.redirectTo);
+        });
+      }}
+    >
+      <PendingCtx.Provider value={pending}>{children}</PendingCtx.Provider>
+    </form>
+  );
+}

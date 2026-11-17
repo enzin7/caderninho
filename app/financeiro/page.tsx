@@ -7,6 +7,7 @@ import MonthNav from "@/components/MonthNav";
 import Submit from "@/components/Submit";
 import ExpenseBreakdown from "@/components/ExpenseBreakdown";
 import ExpenseList from "@/components/ExpenseList";
+import ActionForm from "@/components/ActionForm";
 
 export const dynamic = "force-dynamic";
 
@@ -155,7 +156,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                   </div>
                   <span className="font-semibold text-green-700">{brl(p.amount)}</span>
                 </summary>
-                <form action={undoPayment} className="mt-2">
+                <ActionForm action={undoPayment} className="mt-2">
                   <input type="hidden" name="id" value={p.id} />
                   <Submit
                     className="w-full rounded-lg bg-red-50 py-2 text-sm text-red-600"
@@ -163,7 +164,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                   >
                     Estornar pagamento
                   </Submit>
-                </form>
+                </ActionForm>
               </details>
             </li>
           ))}

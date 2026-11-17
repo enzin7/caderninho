@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { useActionPending } from "./ActionForm";
 
 export default function Submit({
   children,
@@ -11,11 +12,13 @@ export default function Submit({
   className?: string;
   confirm?: string;
 }) {
-  const { pending } = useFormStatus();
+  const status = useFormStatus();
+  const pending = useActionPending() ?? status.pending;
   return (
     <button
       type="submit"
       disabled={pending}
+      aria-busy={pending}
       className={className}
       onClick={(e) => {
         if (confirmMsg && !window.confirm(confirmMsg)) e.preventDefault();

@@ -10,6 +10,7 @@ import Submit from "@/components/Submit";
 import AddOrder from "@/components/AddOrder";
 import CustomerTypeBadge from "@/components/CustomerTypeBadge";
 import CustomerTypePicker from "@/components/CustomerTypePicker";
+import ActionForm from "@/components/ActionForm";
 
 export const dynamic = "force-dynamic";
 
@@ -69,12 +70,12 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
                   {fmtDate(o.createdAt)} · {brl(o.unitPrice * o.quantity)}
                 </div>
               </div>
-              <form action={deleteOrder}>
+              <ActionForm action={deleteOrder}>
                 <input type="hidden" name="id" value={o.id} />
                 <Submit className="px-2 text-stone-400" confirm="Remover este item?">
                   ✕
                 </Submit>
-              </form>
+              </ActionForm>
             </li>
           ))}
         </ul>
@@ -116,7 +117,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
 
       <details className="card">
         <summary className="cursor-pointer font-bold">Editar cliente</summary>
-        <form action={updateCustomer} className="mt-3 space-y-3">
+        <ActionForm action={updateCustomer} className="mt-3 space-y-3">
           <input type="hidden" name="id" value={customer.id} />
           <div>
             <label className="label">Nome</label>
@@ -137,13 +138,13 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
           </div>
           <CustomerTypePicker defaultValue={customer.type} />
           <Submit className="btn w-full">Salvar</Submit>
-        </form>
-        <form action={deleteCustomer} className="mt-2">
+        </ActionForm>
+        <ActionForm action={deleteCustomer} className="mt-2">
           <input type="hidden" name="id" value={customer.id} />
           <Submit className="w-full py-2 text-sm text-red-600" confirm="Excluir cliente e todo o histórico?">
             Excluir cliente
           </Submit>
-        </form>
+        </ActionForm>
       </details>
     </div>
   );

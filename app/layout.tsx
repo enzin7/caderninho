@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Nav from "@/components/Nav";
+import Toaster from "@/components/Toaster";
 
 export const metadata: Metadata = {
   title: "Brownie Fiado",
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh antialiased" suppressHydrationWarning>
         <main className="mx-auto max-w-lg px-4 pt-5 pb-28">{children}</main>
         <Nav />
+        <Toaster />
       </body>
     </html>
   );

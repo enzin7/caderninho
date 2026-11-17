@@ -1,13 +1,14 @@
 import { getSettings } from "@/lib/db";
 import { saveSettings } from "@/app/actions";
 import Submit from "@/components/Submit";
+import ActionForm from "@/components/ActionForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function Config() {
   const s = await getSettings();
   return (
-    <form action={saveSettings} className="space-y-4">
+    <ActionForm action={saveSettings} className="space-y-4">
       <h1 className="text-2xl font-bold">Configurações</h1>
 
       <section className="card space-y-3">
@@ -42,6 +43,6 @@ export default async function Config() {
       </section>
 
       <Submit className="btn w-full">Salvar</Submit>
-    </form>
+    </ActionForm>
   );
 }

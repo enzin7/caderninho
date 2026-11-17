@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { addSale } from "@/app/actions";
 import { brl, METHODS, type Method } from "@/lib/format";
+import { OFFLINE_MSG, toast, toastResult, type ActionResult } from "@/lib/action";
 
 type P = { id: number; name: string; price: number };
 
@@ -17,7 +18,6 @@ export default function AddOrder({ customerId, products }: { customerId: number;
   const [cart, setCart] = useState<Record<number, number>>({});
   const [date, setDate] = useState(today);
   const [pending, start] = useTransition();
-  const [flash, setFlash] = useState("");
   const [pay, setPay] = useState<"FIADO" | Method>("FIADO");
 
   if (products.length === 0)
@@ -45,18 +45,20 @@ export default function AddOrder({ customerId, products }: { customerId: number;
 
   function submit() {
     start(async () => {
-      await addSale(
-        customerId,
-        lines.map((p) => ({ productId: p.id, quantity: cart[p.id] })),
-        date,
-        pay === "FIADO" ? undefined : pay,
-      );
-      setFlash(
-        pay === "FIADO"
-          ? `Pedido de ${brl(total)} lançado no fiado`
-          : `Venda de ${brl(total)} lançada, paga em ${METHODS[pay].label}`,
-      );
-      setTimeout(() => setFlash(""), 3000);
+      let r: ActionResult;
+      try {
+        r = await addSale(
+          customerId,
+          lines.map((p) => ({ productId: p.id, quantity: cart[p.id] })),
+          date,
+          pay === "FIADO" ? undefined : pay,
+        );
+      } catch {
+        toast(OFFLINE_MSG, "error");
+        return;
+      }
+      toastResult(r);
+      if (!r.ok) return; // mantém o carrinho para tentar de novo
       setCart({});
       setDate(today());
       setPay("FIADO");
@@ -156,7 +158,6 @@ export default function AddOrder({ customerId, products }: { customerId: number;
           </div>
         </div>
       )}
-      {flash && <p className="text-center text-sm font-medium text-green-700">✓ {flash}</p>}
     </section>
   );
 }
