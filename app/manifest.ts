@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Caderninho",
-    short_name: "Caderninho",
+    name: "Caderninho.",
+    short_name: "Caderninho.",
     start_url: "/",
     display: "standalone",
     background_color: "#f6f6f4",
