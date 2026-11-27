@@ -1,13 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE, sessionToken } from "./lib/auth";
+import { COOKIE, verifySession } from "./lib/session";
+
+const PUBLIC = ["/login", "/cadastro"];
 
 export async function proxy(req: NextRequest) {
-  if (!process.env.APP_PASSWORD) return NextResponse.next(); // sem senha configurada = aberto
-  const ok = req.cookies.get(COOKIE)?.value === (await sessionToken());
-  if (ok) return NextResponse.next();
+  const logged = (await verifySession(req.cookies.get(COOKIE)?.value)) !== null;
+  const isPublic = PUBLIC.includes(req.nextUrl.pathname);
+  if (logged && isPublic) return NextResponse.redirect(new URL("/", req.url));
+  if (logged || isPublic) return NextResponse.next();
   return NextResponse.redirect(new URL("/login", req.url));
 }
 
 export const config = {
-  matcher: ["/((?!login|_next|manifest.webmanifest|icon|apple-icon|favicon.ico).*)"],
+  matcher: ["/((?!_next|manifest.webmanifest|icon|apple-icon|favicon.ico).*)"],
 };

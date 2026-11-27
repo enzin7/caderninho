@@ -1,174 +1,214 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { brl, EXPENSE_CATEGORIES, fmtDate, METHODS, type ExpenseCategory, type Method } from "@/lib/format";
-import { monthRange } from "@/lib/month";
+import { requireUser } from "@/lib/auth";
+import { brl, fmtDate, METHODS, type Method } from "@/lib/format";
+import { brtDay, monthRange } from "@/lib/month";
 import { undoPayment } from "@/app/actions";
-import MonthNav from "@/components/MonthNav";
 import Submit from "@/components/Submit";
-import ExpenseBreakdown from "@/components/ExpenseBreakdown";
-import ExpenseList from "@/components/ExpenseList";
 import ActionForm from "@/components/ActionForm";
+import FinanceTabs from "@/components/FinanceTabs";
+import StackBar from "@/components/StackBar";
+import { IconChevron } from "@/components/Icons";
 
 export const dynamic = "force-dynamic";
 
 export default async function Financeiro({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const r = monthRange((await searchParams).m);
+  const userId = await requireUser();
+  const mine = { customer: { userId } };
 
-  const [payments, openAgg, soldOrders, expenses] = await Promise.all([
+  const [payments, openAgg, orders, spentAgg] = await Promise.all([
     db.payment.findMany({
-      where: { paidAt: { gte: r.start, lt: r.end } },
+      where: { ...mine, paidAt: { gte: r.start, lt: r.end } },
       include: { customer: { select: { name: true } } },
       orderBy: { paidAt: "desc" },
     }),
-    db.order.findMany({ where: { paidAt: null }, select: { quantity: true, unitPrice: true, customerId: true } }),
     db.order.findMany({
-      where: { createdAt: { gte: r.start, lt: r.end } },
-      select: { quantity: true, unitPrice: true },
+      where: { ...mine, paidAt: null },
+      select: { quantity: true, unitPrice: true, customerId: true },
     }),
-    db.expense.findMany({
-      where: { date: { gte: r.start, lt: r.end } },
-      orderBy: [{ date: "desc" }, { id: "desc" }],
+    db.order.findMany({
+      where: { ...mine, createdAt: { gte: r.start, lt: r.end } },
+      include: { customer: { select: { name: true } } },
     }),
+    db.expense.aggregate({ where: { userId, date: { gte: r.start, lt: r.end } }, _sum: { amount: true } }),
   ]);
 
   const received = payments.reduce((s, p) => s + p.amount, 0);
+  const spent = spentAgg._sum.amount ?? 0;
+  const result = received - spent;
   const toReceive = openAgg.reduce((s, o) => s + o.quantity * o.unitPrice, 0);
   const debtors = new Set(openAgg.map((o) => o.customerId)).size;
-  const sold = soldOrders.reduce((s, o) => s + o.quantity * o.unitPrice, 0);
-  const spent = expenses.reduce((s, e) => s + e.amount, 0);
-  const byCategory = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((category) => ({
-    category,
-    total: expenses.filter((e) => e.category === category).reduce((s, e) => s + e.amount, 0),
-  }));
-  const result = received - spent;
+  const sold = orders.reduce((s, o) => s + o.quantity * o.unitPrice, 0);
+  const sales = new Set(orders.map((o) => o.saleId ?? o.id)).size;
 
-  const byMethod = (Object.keys(METHODS) as Method[])
-    .map((m) => {
-      const list = payments.filter((p) => p.method === m);
-      return { m, total: list.reduce((s, p) => s + p.amount, 0), count: list.length };
-    })
-    .filter((x) => x.count > 0)
-    .sort((a, b) => b.total - a.total);
+  const byMethod = (Object.keys(METHODS) as Method[]).map((m) => ({
+    key: m,
+    label: METHODS[m].label,
+    color: METHODS[m].color,
+    value: payments.filter((p) => p.method === m).reduce((s, p) => s + p.amount, 0),
+  }));
+
+  // vendas por dia
+  const daily = Array.from({ length: r.days }, () => 0);
+  for (const o of orders) daily[brtDay(o.createdAt) - 1] += o.quantity * o.unitPrice;
+  const maxDay = Math.max(...daily);
+  const bestDay = daily.indexOf(maxDay) + 1;
+  const todayIdx = r.isCurrent ? brtDay(new Date()) - 1 : r.days;
+
+  // por produto e por cliente
+  const prodMap = new Map<number, { name: string; qty: number; total: number }>();
+  const custMap = new Map<number, { id: number; name: string; total: number; buys: Set<number> }>();
+  for (const o of orders) {
+    const p = prodMap.get(o.productId) ?? { name: o.productName, qty: 0, total: 0 };
+    p.qty += o.quantity;
+    p.total += o.quantity * o.unitPrice;
+    prodMap.set(o.productId, p);
+    const c = custMap.get(o.customerId) ?? { id: o.customerId, name: o.customer.name, total: 0, buys: new Set() };
+    c.total += o.quantity * o.unitPrice;
+    c.buys.add(o.saleId ?? o.id);
+    custMap.set(o.customerId, c);
+  }
+  const products = [...prodMap.values()].sort((a, b) => b.total - a.total).slice(0, 5);
+  const customers = [...custMap.values()].sort((a, b) => b.total - a.total).slice(0, 5);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Financeiro</h1>
-      <MonthNav path="/financeiro" {...r} />
+    <div className="flex flex-col gap-3.5">
+      <FinanceTabs tab="resumo" r={r} />
 
-      <div className="card bg-choco text-white">
-        <div className="text-sm opacity-80">Recebido no mês</div>
-        <div className="text-3xl font-bold">{brl(received)}</div>
-        <div className="text-sm opacity-80">{payments.length} pagamento(s)</div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Link href="/cobranca" className="card">
-          <div className="text-xs text-stone-500">A receber (total)</div>
-          <div className="text-lg font-bold text-amber-700 min-[400px]:text-xl">{brl(toReceive)}</div>
-          <div className="text-xs text-stone-400">{debtors} cliente(s) →</div>
-        </Link>
-        <div className="card">
-          <div className="text-xs text-stone-500">Vendido no mês</div>
-          <div className="text-lg font-bold min-[400px]:text-xl">{brl(sold)}</div>
-          <div className="text-xs text-stone-400">fiado + pago</div>
-        </div>
-        <Link href={`/despesas?m=${r.ym}`} className="card">
-          <div className="text-xs text-stone-500">Despesas no mês</div>
-          <div className="text-lg font-bold text-red-700 min-[400px]:text-xl">{brl(spent)}</div>
-          <div className="text-xs text-stone-400">{expenses.length} lançamento(s) →</div>
-        </Link>
-        <div className="card">
-          <div className="text-xs text-stone-500">Resultado do mês</div>
-          <div className={`text-lg font-bold min-[400px]:text-xl ${result < 0 ? "text-red-700" : "text-green-700"}`}>
-            {brl(result)}
-          </div>
-          <div className="text-xs text-stone-400">recebido − despesas</div>
-        </div>
-      </div>
-
-      <section className="card space-y-3">
-        <h2 className="font-bold">Entradas e saídas</h2>
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm">➕ Recebido</span>
-          <span className="font-semibold text-green-700">{brl(received)}</span>
-        </div>
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm">➖ Despesas</span>
-          <span className="font-semibold text-red-700">{brl(spent)}</span>
-        </div>
-        {spent > 0 && (
-          <div className="rounded-xl bg-stone-50 p-3">
-            <ExpenseBreakdown items={byCategory} />
-          </div>
-        )}
-        <div className="flex items-baseline justify-between border-t border-stone-200 pt-3">
-          <span className="font-bold">= Resultado</span>
-          <span className={`text-lg font-bold ${result < 0 ? "text-red-700" : "text-green-700"}`}>{brl(result)}</span>
-        </div>
-        {expenses.length > 0 && (
+      <div className="card-dark">
+        <div className="text-xs text-on-dark">Recebido no mês</div>
+        <div className="num mt-0.5 font-display text-[34px] font-bold tracking-[-0.03em]">{brl(received)}</div>
+        <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-[#2e2f31] pt-3.5">
+          <Link href={`/despesas?m=${r.ym}`}>
+            <div className="text-xs text-on-dark">Despesas</div>
+            <div className="num mt-0.5 font-semibold">− {brl(spent)}</div>
+          </Link>
           <div>
-            <h3 className="mt-1 text-sm font-semibold text-stone-500">Últimas despesas</h3>
-            <ExpenseList expenses={expenses.slice(0, 5)} />
-            <Link href={`/despesas?m=${r.ym}`} className="btn-ghost mt-1 w-full text-sm">
-              {expenses.length > 5 ? `Ver todas as ${expenses.length} despesas` : "Lançar ou ver despesas"} →
-            </Link>
+            <div className="text-xs text-on-dark">Lucro</div>
+            <div className={`num mt-0.5 font-semibold ${result < 0 ? "text-[#ff9b8f]" : "text-accent-on-dark"}`}>
+              {brl(result)}
+            </div>
           </div>
-        )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <Link href="/cobranca" className="card rounded-[14px] p-3">
+          <div className="text-xs text-muted">A receber (total)</div>
+          <div className="num mt-0.5 text-lg font-bold">{brl(toReceive)}</div>
+          <div className="text-xs text-muted">
+            {debtors} {debtors === 1 ? "cliente" : "clientes"}
+          </div>
+        </Link>
+        <div className="card rounded-[14px] p-3">
+          <div className="text-xs text-muted">Vendido no mês</div>
+          <div className="num mt-0.5 text-lg font-bold">{brl(sold)}</div>
+          <div className="num text-xs text-muted">
+            {sales} {sales === 1 ? "pedido" : "pedidos"}
+            {sales > 0 && ` · média ${brl(Math.round(sold / sales))}`}
+          </div>
+        </div>
+      </div>
+
+      <section className="card flex flex-col gap-3 p-4">
+        <h2 className="text-[15px] font-semibold">Forma de pagamento</h2>
+        {received ? <StackBar items={byMethod} /> : <p className="text-sm text-muted">Nenhum pagamento neste mês.</p>}
       </section>
 
-      <section className="card space-y-3">
-        <h2 className="font-bold">Por forma de pagamento</h2>
-        {byMethod.length === 0 && <p className="text-sm text-stone-400">Nenhum pagamento neste mês.</p>}
-        {byMethod.map(({ m, total, count }) => (
-          <div key={m}>
-            <div className="mb-1 flex justify-between text-sm">
-              <span>
-                {METHODS[m].icon} {METHODS[m].label} <span className="text-stone-400">({count})</span>
-              </span>
-              <span className="font-semibold">
-                {brl(total)}{" "}
-                <span className="text-xs font-normal text-stone-400">{Math.round((total / received) * 100)}%</span>
-              </span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-stone-100">
+      <section className="card p-4">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-[15px] font-semibold">Vendas por dia</h2>
+          {maxDay > 0 && <span className="text-xs text-muted">pico dia {bestDay}</span>}
+        </div>
+        <div className="flex h-18 items-end gap-[3px]">
+          {daily.map((v, i) => (
+            <div key={i} className="flex h-full flex-1 flex-col justify-end" title={`Dia ${i + 1}: ${brl(v)}`}>
               <div
-                className={`h-full rounded-full ${METHODS[m].color}`}
-                style={{ width: `${(total / received) * 100}%` }}
+                className={`rounded-t-[2px] ${
+                  v && i === bestDay - 1 ? "bg-accent" : i > todayIdx ? "bg-subtle" : "bg-[#c9c8c2]"
+                }`}
+                style={{ height: v ? `${Math.max(4, (v / maxDay) * 100)}%` : "2px" }}
               />
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+        <div className="num mt-1.5 flex justify-between text-[11px] text-muted">
+          <span>1</span>
+          <span>{Math.ceil(r.days / 2)}</span>
+          <span>{r.days}</span>
+        </div>
       </section>
 
-      <section className="card">
-        <h2 className="mb-2 font-bold">Pagamentos recebidos</h2>
-        {payments.length === 0 && <p className="text-sm text-stone-400">Nada por aqui.</p>}
-        <ul className="divide-y divide-stone-100">
-          {payments.map((p) => (
-            <li key={p.id}>
-              <details className="py-2">
-                <summary className="flex cursor-pointer list-none items-center justify-between">
-                  <div>
-                    <div className="font-medium">{p.customer.name}</div>
-                    <div className="text-xs text-stone-400">
-                      {fmtDate(p.paidAt)} · {METHODS[p.method].icon} {METHODS[p.method].label}
+      {products.length > 0 && (
+        <section className="card p-4">
+          <h2 className="mb-2 text-[15px] font-semibold">Mais vendidos</h2>
+          <ul className="rows">
+            {products.map((p, i) => (
+              <li key={p.name} className="flex items-center gap-2 py-2 text-sm">
+                <span className="num w-4 text-muted">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                <span className="num text-[13px] text-muted">{p.qty} un</span>
+                <span className="num w-24 text-right font-semibold">{brl(p.total)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {customers.length > 0 && (
+        <section className="card p-4">
+          <h2 className="mb-2 text-[15px] font-semibold">Quem mais comprou</h2>
+          <ul className="rows">
+            {customers.map((c, i) => (
+              <li key={c.id}>
+                <Link href={`/clientes/${c.id}`} className="flex items-center gap-2 py-2 text-sm">
+                  <span className="num w-4 text-muted">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <span className="num text-[13px] text-muted">
+                    {c.buys.size} {c.buys.size === 1 ? "pedido" : "pedidos"}
+                  </span>
+                  <span className="num w-24 text-right font-semibold">{brl(c.total)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-2">
+        <h2 className="section-title">Pagamentos recebidos</h2>
+        {payments.length === 0 ? (
+          <p className="card p-4 text-sm text-muted">Nada por aqui.</p>
+        ) : (
+          <ul className="card rows overflow-hidden">
+            {payments.map((p) => (
+              <li key={p.id}>
+                <details className="group">
+                  <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[15px] font-medium">{p.customer.name}</div>
+                      <div className="num text-xs text-muted">
+                        {fmtDate(p.paidAt)} · {METHODS[p.method].label}
+                      </div>
                     </div>
-                  </div>
-                  <span className="font-semibold text-green-700">{brl(p.amount)}</span>
-                </summary>
-                <ActionForm action={undoPayment} className="mt-2">
-                  <input type="hidden" name="id" value={p.id} />
-                  <Submit
-                    className="w-full rounded-lg bg-red-50 py-2 text-sm text-red-600"
-                    confirm="Estornar? Os pedidos voltam para 'em aberto'."
-                  >
-                    Estornar pagamento
-                  </Submit>
-                </ActionForm>
-              </details>
-            </li>
-          ))}
-        </ul>
+                    <span className="num font-semibold text-accent">{brl(p.amount)}</span>
+                    <IconChevron size={14} className="text-faint transition group-open:rotate-90" />
+                  </summary>
+                  <ActionForm action={undoPayment} className="px-3.5 pb-3">
+                    <input type="hidden" name="id" value={p.id} />
+                    <Submit
+                      className="h-10 w-full rounded-xl bg-[#fdecea] text-sm font-medium text-danger"
+                      confirm="Estornar? Os pedidos voltam para 'em aberto'."
+                    >
+                      Estornar pagamento
+                    </Submit>
+                  </ActionForm>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

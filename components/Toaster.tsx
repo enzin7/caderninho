@@ -6,10 +6,10 @@ import { TOAST_EVENT, type ToastDetail, type ToastKind } from "@/lib/action";
 type T = ToastDetail & { id: number };
 
 const STYLE: Record<ToastKind, { box: string; icon: string }> = {
-  success: { box: "bg-green-700 text-white", icon: "✓" },
-  error: { box: "bg-red-700 text-white", icon: "✕" },
-  warning: { box: "bg-amber-400 text-stone-900", icon: "!" },
-  info: { box: "bg-choco text-white", icon: "i" },
+  success: { box: "bg-accent text-white", icon: "✓" },
+  error: { box: "bg-danger text-white", icon: "✕" },
+  warning: { box: "bg-[#fbe3c2] text-ink", icon: "!" },
+  info: { box: "bg-ink text-white", icon: "i" },
 };
 
 let seq = 0;

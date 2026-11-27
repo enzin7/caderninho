@@ -1,27 +1,36 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, Inter_Tight } from "next/font/google";
 import "./globals.css";
 import Nav from "@/components/Nav";
 import Toaster from "@/components/Toaster";
 
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const interTight = Inter_Tight({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-inter-tight",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Brownie Fiado",
-  description: "Controle de vendas e cobrança",
-  appleWebApp: { capable: true, title: "Brownies", statusBarStyle: "default" },
+  title: "Caderninho",
+  description: "O caderninho do fiado: anote vendas e cobre pelo WhatsApp com PIX",
+  appleWebApp: { capable: true, title: "Caderninho", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#3b2416",
+  themeColor: "#f6f6f4",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className={`${inter.variable} ${interTight.variable}`}>
       {/* extensões do navegador (ex.: ColorZilla) injetam atributos no body */}
-      <body className="min-h-dvh antialiased" suppressHydrationWarning>
-        <main className="mx-auto max-w-lg px-4 pt-5 pb-28">{children}</main>
+      <body className="min-h-dvh font-sans antialiased" suppressHydrationWarning>
+        <main className="mx-auto max-w-lg px-5 pt-5 pb-36">{children}</main>
         <Nav />
         <Toaster />
       </body>

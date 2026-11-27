@@ -16,23 +16,45 @@ enum CustomerType {
   EXTERNO
 }
 
+/// Conta: cada pessoa tem o seu caderninho (clientes, produtos, despesas e config separados).
+model User {
+  id           Int        @id @default(autoincrement())
+  email        String     @unique // sempre minúsculo
+  name         String // nome do negócio
+  passwordHash String // scrypt$salt$hash (lib/password.ts)
+  createdAt    DateTime   @default(now())
+  customers    Customer[]
+  products     Product[]
+  expenses     Expense[]
+  settings     Settings?
+}
+
 model Customer {
   id        Int          @id @default(autoincrement())
+  userId    Int
   name      String
   phone     String       @default("") // "" = sem WhatsApp; senão 55DDDNUMERO
   type      CustomerType @default(EXTERNO) // vínculo com a empresa
   createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   orders    Order[]
   payments  Payment[]
+
+  @@index([userId])
 }
 
 model Product {
   id        Int      @id @default(autoincrement())
+  userId    Int
   name      String
   price     Int // centavos
+  cost      Int? // custo por unidade, centavos (opcional: mostra a margem)
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   orders    Order[]
+
+  @@index([userId])
 }
 
 model Order {
@@ -76,24 +98,31 @@ model Payment {
 enum ExpenseCategory {
   INGREDIENTE
   EMBALAGEM
+  GAS_LUZ
+  ENTREGA
   OUTRO
 }
 
 model Expense {
   id          Int             @id @default(autoincrement())
+  userId      Int
   description String
   amount      Int // centavos
   category    ExpenseCategory @default(INGREDIENTE)
+  method      PaymentMethod? // como pagou (despesas antigas: sem informação)
   date        DateTime        @default(now()) // data da compra
   createdAt   DateTime        @default(now())
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([date])
+  @@index([userId, date])
 }
 
+/// Uma linha por conta; leia sempre por getSettings(userId).
 model Settings {
-  id       Int    @id @default(1)
+  userId   Int    @id
   pixKey   String @default("")
   pixName  String @default("")
   pixCity  String @default("")
-  template String @default("Oi {nome}! 🍫\n\nSegue o resumo dos seus brownies:\n{itens}\n\n*Total: {total}*\n\nChave PIX: {chave}\n\nPIX copia e cola:\n{pix}\n\nObrigada! 💛")
+  template String @default("Oi {nome}!\n\nSegue o resumo das suas compras:\n{itens}\n\n*Total: {total}*\n\nChave PIX: {chave}\n\nPIX copia e cola:\n{pix}\n\nObrigado!")
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

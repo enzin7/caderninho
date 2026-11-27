@@ -71,32 +71,78 @@ export function prettyPhone(d: string) {
 export const waLink = (phone: string, text?: string) =>
   `https://wa.me/${phone}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 
+/** formas de pagamento; `color` = cor da barra no Financeiro */
 export const METHODS = {
-  PIX: { label: "PIX", icon: "⚡", color: "bg-teal-500" },
-  DINHEIRO: { label: "Dinheiro", icon: "💵", color: "bg-green-600" },
-  CARTAO: { label: "Cartão", icon: "💳", color: "bg-indigo-500" },
-  OUTRO: { label: "Outro", icon: "🔁", color: "bg-stone-400" },
+  PIX: { label: "PIX", color: "var(--color-accent)" },
+  DINHEIRO: { label: "Dinheiro", color: "var(--color-ink)" },
+  CARTAO: { label: "Cartão", color: "#9A9A94" },
+  OUTRO: { label: "Outro", color: "#D6D5D0" },
 } as const;
 export type Method = keyof typeof METHODS;
 
 /** vínculo do cliente com a empresa */
 export const CUSTOMER_TYPES = {
-  ESTAGIARIO: { label: "Estagiário", color: "bg-sky-100 text-sky-800" },
-  JOVEM_APRENDIZ: { label: "Jovem Aprendiz", color: "bg-violet-100 text-violet-800" },
-  CLT: { label: "CLT", color: "bg-emerald-100 text-emerald-800" },
-  SUPERVISOR: { label: "Supervisor", color: "bg-rose-100 text-rose-800" },
-  EXTERNO: { label: "Externo", color: "bg-stone-100 text-stone-600" },
+  ESTAGIARIO: { label: "Estagiário", color: "bg-sky-50 text-sky-800" },
+  JOVEM_APRENDIZ: { label: "Jovem Aprendiz", color: "bg-violet-50 text-violet-800" },
+  CLT: { label: "CLT", color: "bg-emerald-50 text-emerald-800" },
+  SUPERVISOR: { label: "Supervisor", color: "bg-rose-50 text-rose-800" },
+  EXTERNO: { label: "Externo", color: "bg-subtle text-ink-2" },
 } as const;
 export type CustomerType = keyof typeof CUSTOMER_TYPES;
+export const isCustomerType = (v: string): v is CustomerType => Object.hasOwn(CUSTOMER_TYPES, v);
+
+/** categorias de despesa; `color` = cor na barra empilhada (tons de cinza, do mais escuro ao mais claro) */
 export const EXPENSE_CATEGORIES = {
-  INGREDIENTE: { label: "Ingredientes", icon: "🥚", color: "bg-amber-500" },
-  EMBALAGEM: { label: "Embalagens", icon: "📦", color: "bg-sky-500" },
-  OUTRO: { label: "Outros", icon: "🧾", color: "bg-stone-400" },
+  INGREDIENTE: { label: "Ingredientes", color: "#17181A" },
+  EMBALAGEM: { label: "Embalagens", color: "#6B6B66" },
+  GAS_LUZ: { label: "Gás e luz", color: "#9A9A94" },
+  ENTREGA: { label: "Entrega", color: "#C9C8C2" },
+  OUTRO: { label: "Outro", color: "#E6E5E1" },
 } as const;
 export type ExpenseCategory = keyof typeof EXPENSE_CATEGORIES;
 export const isExpenseCategory = (v: string): v is ExpenseCategory => Object.hasOwn(EXPENSE_CATEGORIES, v);
 
-export const isCustomerType = (v: string): v is CustomerType => Object.hasOwn(CUSTOMER_TYPES, v);
+/** "Ana Carolina Souza" -> "AS" */
+export function initials(name: string) {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return "?";
+  return ((w[0][0] ?? "") + (w.length > 1 ? w[w.length - 1][0] : (w[0][1] ?? ""))).toUpperCase();
+}
+
+/** "Diego Martins" -> "Diego M." */
+export function shortName(name: string) {
+  const w = name.trim().split(/\s+/);
+  return w.length > 1 ? `${w[0]} ${w[w.length - 1][0]}.` : w[0];
+}
+
+/**
+ * Margem de lucro do produto (preço e custo em centavos). `null` sem custo informado.
+ * Cor: verde a partir de 60%, âmbar de 30%, vermelho abaixo.
+ */
+export function margin(price: number, cost: number | null | undefined) {
+  if (!cost || price <= 0) return null;
+  const pct = Math.round((1 - cost / price) * 100);
+  const tone = pct >= 60 ? "text-accent" : pct >= 30 ? "text-warn" : "text-danger";
+  const bar = pct >= 60 ? "bg-accent" : pct >= 30 ? "bg-warn" : "bg-danger";
+  return { pct, profit: price - cost, tone, bar };
+}
+
+/** centavos -> "12,50" para preencher campo de preço */
+export const priceInput = (cents: number | null | undefined) =>
+  cents ? (cents / 100).toFixed(2).replace(".", ",") : "";
 
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+
+/** "nov/26" */
+export const fmtMonthYear = (d: Date) =>
+  d
+    .toLocaleDateString("pt-BR", { month: "short", year: "2-digit", timeZone: "America/Sao_Paulo" })
+    .replace(". de ", "/")
+    .replace(".", "");
+
+export const fmtTime = (d: Date) =>
+  d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+
+/** "e-mail" válido o suficiente para cadastro */
+export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);

@@ -1,0 +1,46 @@
+import { createCustomer } from "@/app/actions";
+import { requireUser } from "@/lib/auth";
+import ActionForm from "@/components/ActionForm";
+import Submit from "@/components/Submit";
+import CustomerTypePicker from "@/components/CustomerTypePicker";
+import { BackBar, BottomBar } from "@/components/Header";
+
+export const dynamic = "force-dynamic";
+
+export default async function NovoCliente({
+  searchParams,
+}: {
+  searchParams: Promise<{ nome?: string; tel?: string }>;
+}) {
+  await requireUser();
+  const { nome = "", tel = "" } = await searchParams;
+  return (
+    <ActionForm action={createCustomer} className="flex flex-col gap-4">
+      <BackBar href="/" title="Novo cliente" />
+      <div>
+        <label className="label" htmlFor="c-name">
+          Nome
+        </label>
+        <input id="c-name" name="name" className="input" defaultValue={nome} placeholder="Ex.: Ana Carolina" required />
+      </div>
+      <div>
+        <label className="label" htmlFor="c-phone">
+          WhatsApp com DDD <span className="font-normal text-muted">(opcional)</span>
+        </label>
+        <input
+          id="c-phone"
+          name="phone"
+          className="input"
+          inputMode="tel"
+          placeholder="34 99999-9999"
+          defaultValue={tel}
+          autoComplete="tel-national"
+        />
+      </div>
+      <CustomerTypePicker />
+      <BottomBar>
+        <Submit className="btn flex-1">Cadastrar cliente</Submit>
+      </BottomBar>
+    </ActionForm>
+  );
+}

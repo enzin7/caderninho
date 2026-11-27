@@ -1,14 +1,30 @@
 @import "tailwindcss";
 
+/* Paleta do design "caderninho": papel quase branco, tinta quase preta, um verde de destaque. */
 @theme {
-  --color-choco: #3b2416;
-  --color-choco-light: #6b4430;
-  --color-cream: #fbf6ef;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f6f6f4; /* fundo */
+  --color-ink: #17181a; /* texto e cards escuros */
+  --color-ink-2: #3f3f3b; /* texto secundário forte */
+  --color-muted: #6b6b66; /* texto secundário */
+  --color-faint: #8a8a84; /* abas inativas */
+  --color-on-dark: #b9b9b3; /* texto secundário sobre card escuro */
+  --color-line: #e6e5e1; /* bordas */
+  --color-line-2: #f0efec; /* divisórias dentro do card */
+  --color-subtle: #efeeea; /* trilhos, avatares */
+  --color-segment: #eae9e5; /* fundo do seletor Resumo/Despesas */
+  --color-accent: #1f6f4a;
+  --color-accent-soft: #eaf3ee;
+  --color-accent-on-dark: #7fd3a8;
+  --color-warn: #b45309;
+  --color-danger: #b42318;
 }
 
 body {
-  background: var(--color-cream);
-  color: var(--color-choco);
+  background: var(--color-paper);
+  color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -27,33 +43,69 @@ input[type="date"]::-webkit-date-and-time-value {
 
 /* campo com erro (marcado pelo ActionForm) */
 [aria-invalid="true"].input,
-.input[aria-invalid="true"] {
-  border-color: var(--color-red-500);
-  box-shadow: 0 0 0 3px var(--color-red-100);
+.input[aria-invalid="true"],
+.input-wrap:has([aria-invalid="true"]) {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px #fde3e1;
 }
 fieldset[aria-invalid="true"] {
-  border-radius: 0.75rem;
-  outline: 2px solid var(--color-red-500);
+  border-radius: 0.875rem;
+  outline: 2px solid var(--color-danger);
   outline-offset: 4px;
 }
 
 @layer components {
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .logo {
+    @apply font-display text-[15px] font-bold tracking-[-0.01em];
+  }
+  .h1 {
+    @apply font-display text-[32px] leading-tight font-bold tracking-[-0.03em];
+  }
   .input {
-    @apply w-full min-w-0 rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-choco-light focus:ring-2 focus:ring-amber-200;
+    @apply h-12 w-full min-w-0 rounded-xl border border-line bg-white px-3.5 text-base text-ink outline-none placeholder:text-faint focus:border-ink;
   }
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-choco px-4 py-3 font-semibold text-white active:scale-[.98] disabled:opacity-50;
+  /* campo com prefixo (ex.: "R$"): a borda fica no invólucro */
+  .input-wrap {
+    @apply flex h-12 items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 focus-within:border-ink;
   }
-  .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-3 font-semibold active:scale-[.98];
+  .input-wrap > input {
+    @apply min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-faint;
   }
-  .btn-wa {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 font-semibold text-white active:scale-[.98];
-  }
-  .card {
-    @apply rounded-2xl border border-stone-200 bg-white p-4 shadow-sm;
+  textarea.input {
+    @apply h-auto py-3;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-stone-600;
+    @apply mb-1.5 block text-[13px] font-medium text-ink-2;
+  }
+  .btn {
+    @apply inline-flex h-13 items-center justify-center gap-2 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-white active:scale-[.98] disabled:opacity-50;
+  }
+  .btn-dark {
+    @apply inline-flex h-13 items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-semibold text-white active:scale-[.98] disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink active:scale-[.98] disabled:opacity-50;
+  }
+  .icon-btn {
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-ink active:scale-95;
+  }
+  .fab {
+    @apply fixed right-[max(1.25rem,calc(50%-15rem))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-20 flex h-13 items-center gap-2 rounded-full px-5 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(23,24,26,.18)] active:scale-[.98];
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-white;
+  }
+  .card-dark {
+    @apply rounded-[18px] bg-ink p-4 text-white;
+  }
+  .section-title {
+    @apply ml-1 text-xs font-semibold tracking-[.04em] text-muted uppercase;
+  }
+  /* lista dentro de um card: linhas com divisória */
+  .rows > * + * {
+    @apply border-t border-line-2;
   }
 }

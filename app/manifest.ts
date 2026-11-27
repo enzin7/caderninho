@@ -2,12 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Brownie Fiado",
-    short_name: "Brownies",
+    name: "Caderninho",
+    short_name: "Caderninho",
     start_url: "/",
     display: "standalone",
-    background_color: "#fbf6ef",
-    theme_color: "#3b2416",
+    background_color: "#f6f6f4",
+    theme_color: "#f6f6f4",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

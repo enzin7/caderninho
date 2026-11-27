@@ -1,127 +1,104 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
-import { brl, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/format";
-import { brtNow, monthRange } from "@/lib/month";
-import { addExpense } from "@/app/actions";
-import MonthNav from "@/components/MonthNav";
-import Submit from "@/components/Submit";
-import ExpenseBreakdown from "@/components/ExpenseBreakdown";
-import ExpenseList from "@/components/ExpenseList";
+import { requireUser } from "@/lib/auth";
+import { brl, EXPENSE_CATEGORIES, METHODS, type ExpenseCategory } from "@/lib/format";
+import { monthRange } from "@/lib/month";
+import { deleteExpense } from "@/app/actions";
 import ActionForm from "@/components/ActionForm";
+import Submit from "@/components/Submit";
+import FinanceTabs from "@/components/FinanceTabs";
+import StackBar from "@/components/StackBar";
+import { IconPlus } from "@/components/Icons";
 
 export const dynamic = "force-dynamic";
 
+const dayOf = (d: Date) => d.toLocaleDateString("pt-BR", { day: "2-digit", timeZone: "America/Sao_Paulo" });
+const monOf = (d: Date) =>
+  d.toLocaleDateString("pt-BR", { month: "short", timeZone: "America/Sao_Paulo" }).replace(".", "");
+
 export default async function Despesas({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const r = monthRange((await searchParams).m);
-  const expenses = await db.expense.findMany({
-    where: { date: { gte: r.start, lt: r.end } },
-    orderBy: [{ date: "desc" }, { id: "desc" }],
-  });
+  const userId = await requireUser();
+  const [expenses, receivedAgg] = await Promise.all([
+    db.expense.findMany({
+      where: { userId, date: { gte: r.start, lt: r.end } },
+      orderBy: [{ date: "desc" }, { id: "desc" }],
+    }),
+    db.payment.aggregate({
+      where: { customer: { userId }, paidAt: { gte: r.start, lt: r.end } },
+      _sum: { amount: true },
+    }),
+  ]);
 
   const total = expenses.reduce((s, e) => s + e.amount, 0);
-  const byCategory = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((category) => ({
-    category,
-    total: expenses.filter((e) => e.category === category).reduce((s, e) => s + e.amount, 0),
+  const result = (receivedAgg._sum.amount ?? 0) - total;
+  const byCategory = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((c) => ({
+    key: c,
+    label: EXPENSE_CATEGORIES[c].label,
+    color: EXPENSE_CATEGORIES[c].color,
+    value: expenses.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0),
   }));
-  const today = brtNow().toISOString().slice(0, 10);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Despesas</h1>
-      <MonthNav path="/despesas" {...r} />
+    <div className="flex flex-col gap-3.5">
+      <FinanceTabs tab="despesas" r={r} />
 
-      <div className="card bg-choco text-white">
-        <div className="text-sm opacity-80">Gasto no mês</div>
-        <div className="text-3xl font-bold">{brl(total)}</div>
-        <div className="text-sm opacity-80">{expenses.length} despesa(s)</div>
-      </div>
-
-      <ActionForm action={addExpense} resetOnSuccess className="card space-y-3">
-        <h2 className="font-bold">Nova despesa</h2>
-        <div>
-          <label className="label" htmlFor="exp-desc">
-            O que comprou
-          </label>
-          <input
-            id="exp-desc"
-            name="description"
-            className="input"
-            placeholder="Ex: Chocolate meio amargo 1kg"
-            autoComplete="off"
-            enterKeyHint="next"
-            required
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[380px]:gap-2">
+      <div className="card flex flex-col gap-3 rounded-[18px] p-4">
+        <div className="flex items-end justify-between">
           <div>
-            <label className="label" htmlFor="exp-amount">
-              Valor
-            </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-stone-400">R$</span>
-              <input
-                id="exp-amount"
-                name="amount"
-                className="input pl-11 text-lg font-semibold"
-                placeholder="0,00"
-                inputMode="decimal"
-                autoComplete="off"
-                required
-              />
+            <div className="text-xs text-muted">Gasto no mês</div>
+            <div className="num mt-0.5 font-display text-[30px] font-bold tracking-[-0.03em]">{brl(total)}</div>
+          </div>
+          <div className="text-right">
+            <div className="text-xs text-muted">Lucro</div>
+            <div className={`num mt-0.5 text-[17px] font-bold ${result < 0 ? "text-danger" : "text-accent"}`}>
+              {brl(result)}
             </div>
           </div>
-          <div>
-            <label className="label" htmlFor="exp-date">
-              Data
-            </label>
-            <input
-              id="exp-date"
-              name="date"
-              type="date"
-              className="input px-3"
-              defaultValue={today}
-              max={today}
-              required
-            />
-          </div>
         </div>
-        <fieldset>
-          <legend className="label">Categoria</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {(Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((c) => (
-              <label key={c} className="cursor-pointer">
-                <input
-                  type="radio"
-                  name="category"
-                  value={c}
-                  defaultChecked={c === "INGREDIENTE"}
-                  className="peer sr-only"
-                />
-                <span className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-stone-200 bg-white px-1 py-2 text-center text-xs font-semibold peer-checked:border-choco peer-checked:bg-amber-50 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-200">
-                  <span className="text-lg leading-none">{EXPENSE_CATEGORIES[c].icon}</span>
-                  {EXPENSE_CATEGORIES[c].label}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <Submit className="btn w-full">Lançar despesa</Submit>
-      </ActionForm>
+        <StackBar items={byCategory} columns />
+      </div>
 
-      {total > 0 && (
-        <section className="card space-y-3">
-          <h2 className="font-bold">Por categoria</h2>
-          <ExpenseBreakdown items={byCategory} />
-        </section>
+      {expenses.length === 0 ? (
+        <p className="card p-4 text-center text-sm text-muted">Nenhuma despesa neste mês.</p>
+      ) : (
+        <ul className="card rows overflow-hidden">
+          {expenses.map((e) => (
+            <li key={e.id}>
+              <details>
+                <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-2.5">
+                  <span className="num w-9 shrink-0 text-center leading-[1.1]">
+                    <span className="block text-base font-bold">{dayOf(e.date)}</span>
+                    <span className="block text-[10px] text-muted uppercase">{monOf(e.date)}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-medium">{e.description}</span>
+                    <span className="block text-xs text-muted">
+                      {EXPENSE_CATEGORIES[e.category].label}
+                      {e.method && ` · ${METHODS[e.method].label}`}
+                    </span>
+                  </span>
+                  <span className="num text-[15px] font-semibold">− {brl(e.amount)}</span>
+                </summary>
+                <ActionForm action={deleteExpense} className="px-3.5 pb-3">
+                  <input type="hidden" name="id" value={e.id} />
+                  <Submit
+                    className="h-10 w-full rounded-xl bg-[#fdecea] text-sm font-medium text-danger"
+                    confirm={`Excluir "${e.description}" (${brl(e.amount)})?`}
+                  >
+                    Excluir despesa
+                  </Submit>
+                </ActionForm>
+              </details>
+            </li>
+          ))}
+        </ul>
       )}
 
-      <section className="card">
-        <h2 className="mb-1 font-bold">Lançamentos</h2>
-        {expenses.length === 0 ? (
-          <p className="text-sm text-stone-400">Nenhuma despesa neste mês.</p>
-        ) : (
-          <ExpenseList expenses={expenses} deletable />
-        )}
-      </section>
+      <Link href="/despesas/nova" className="fab bg-ink">
+        <IconPlus />
+        Nova despesa
+      </Link>
     </div>
   );
 }

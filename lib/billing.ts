@@ -8,6 +8,8 @@ export type Bill = {
   phone: string;
   total: number;
   count: number;
+  /** data do pedido em aberto mais antigo */
+  since: Date;
   /** 1ª mensagem (cobrança); no lugar de {pix} vai um aviso de que o código vem a seguir */
   message: string;
   /** 2ª mensagem: só o código PIX copia e cola ("" se não há chave configurada) */
@@ -18,11 +20,12 @@ export type Bill = {
 /** texto que substitui {pix} na 1ª mensagem: o código vai sozinho na 2ª, para copiar fácil */
 export const PIX_NEXT_NOTICE = "👇 _o código vem na próxima mensagem, é só copiar_";
 
-export async function getBills(customerId?: number): Promise<Bill[]> {
+/** Cobranças em aberto da conta `userId` (ou só do cliente `customerId`). */
+export async function getBills(userId: number, customerId?: number): Promise<Bill[]> {
   const [settings, customers] = await Promise.all([
-    getSettings(),
+    getSettings(userId),
     db.customer.findMany({
-      where: { id: customerId, orders: { some: { paidAt: null } } },
+      where: { userId, id: customerId, orders: { some: { paidAt: null } } },
       include: { orders: { where: { paidAt: null }, orderBy: { createdAt: "asc" } } },
       orderBy: { name: "asc" },
     }),
@@ -55,6 +58,7 @@ export async function getBills(customerId?: number): Promise<Bill[]> {
       phone: c.phone,
       total,
       count: c.orders.length,
+      since: c.orders[0].createdAt,
       message,
       pix,
       waUrl: waLink(c.phone, message),

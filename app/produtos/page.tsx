@@ -1,50 +1,86 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
-import { brl } from "@/lib/format";
-import { saveProduct, toggleProduct } from "@/app/actions";
-import Submit from "@/components/Submit";
-import ActionForm from "@/components/ActionForm";
+import { requireUser } from "@/lib/auth";
+import { brl, margin } from "@/lib/format";
+import { monthRange } from "@/lib/month";
+import { TopBar } from "@/components/Header";
+import { IconPlus } from "@/components/Icons";
+import ProductToggle from "@/components/ProductToggle";
 
 export const dynamic = "force-dynamic";
 
 export default async function Produtos() {
-  const products = await db.product.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }] });
+  const userId = await requireUser();
+  const r = monthRange();
+  const [products, sold] = await Promise.all([
+    db.product.findMany({ where: { userId }, orderBy: [{ active: "desc" }, { name: "asc" }] }),
+    db.order.groupBy({
+      by: ["productId"],
+      where: { product: { userId }, createdAt: { gte: r.start, lt: r.end } },
+      _sum: { quantity: true },
+    }),
+  ]);
+  const units = new Map(sold.map((s) => [s.productId, s._sum.quantity ?? 0]));
+  const active = products.filter((p) => p.active).length;
+  const month = r.label.split(" ")[0];
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Produtos</h1>
+    <div className="flex flex-col gap-3.5">
+      <TopBar />
+      <div className="flex items-end justify-between">
+        <h1 className="h1">Produtos</h1>
+        <span className="num text-[13px] text-muted">
+          {active} {active === 1 ? "ativo" : "ativos"}
+        </span>
+      </div>
+      <p className="-mt-1.5 text-[13px] leading-snug text-muted">
+        Informe o custo de cada unidade para ver a margem de lucro.
+      </p>
 
-      <ActionForm action={saveProduct} resetOnSuccess className="card space-y-3">
-        <h2 className="font-bold">Novo produto</h2>
-        <input name="name" className="input" placeholder="Ex: Brownie tradicional" required />
-        <input name="price" className="input" placeholder="Preço (ex: 8,00)" inputMode="decimal" required />
-        <Submit className="btn w-full">Cadastrar</Submit>
-      </ActionForm>
+      {products.length === 0 && (
+        <div className="card p-5 text-center text-sm text-muted">
+          Nenhum produto ainda. Cadastre o que você vende para lançar pedidos.
+        </div>
+      )}
 
-      {products.map((p) => (
-        <details key={p.id} className={`card ${p.active ? "" : "opacity-50"}`}>
-          <summary className="flex cursor-pointer list-none items-center justify-between">
-            <span className="font-semibold">
-              {p.name} {!p.active && <span className="text-xs font-normal">(inativo)</span>}
-            </span>
-            <span className="font-bold">{brl(p.price)}</span>
-          </summary>
-          <ActionForm action={saveProduct} className="mt-3 space-y-2">
-            <input type="hidden" name="id" value={p.id} />
-            <input name="name" className="input" defaultValue={p.name} required />
-            <input
-              name="price"
-              className="input"
-              defaultValue={(p.price / 100).toFixed(2).replace(".", ",")}
-              inputMode="decimal"
-              required
-            />
-            <Submit className="btn w-full">Salvar</Submit>
-          </ActionForm>
-          <ActionForm action={toggleProduct} className="mt-2">
-            <input type="hidden" name="id" value={p.id} />
-            <Submit className="w-full py-2 text-sm text-stone-500">{p.active ? "Desativar" : "Reativar"}</Submit>
-          </ActionForm>
-        </details>
-      ))}
+      <div className="flex flex-col gap-2">
+        {products.map((p) => {
+          const m = margin(p.price, p.cost);
+          const n = units.get(p.id) ?? 0;
+          return (
+            <div key={p.id} className={`card flex flex-col gap-2 px-3.5 py-3 ${p.active ? "" : "opacity-60"}`}>
+              <div className="flex items-start gap-3">
+                <Link href={`/produtos/${p.id}`} className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold">{p.name}</span>
+                  <span className="num mt-0.5 block text-xs text-muted">
+                    {p.active
+                      ? `${n} ${n === 1 ? "vendido" : "vendidos"} em ${month}`
+                      : "Inativo · não aparece no pedido"}
+                  </span>
+                </Link>
+                <span className="num font-display text-lg font-bold tracking-[-0.01em]">{brl(p.price)}</span>
+              </div>
+              <div className="flex items-center gap-2.5 border-t border-line-2 pt-2">
+                <Link href={`/produtos/${p.id}`} className="num flex-1 text-[13px] text-ink-2">
+                  {m ? (
+                    <>
+                      custo {brl(p.cost!)} · <span className={`font-semibold ${m.tone}`}>margem {m.pct}%</span>
+                    </>
+                  ) : (
+                    <span className="text-muted underline">informar custo</span>
+                  )}
+                </Link>
+                <ProductToggle id={p.id} name={p.name} active={p.active} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <Link href="/produtos/novo" className="fab bg-accent">
+        <IconPlus />
+        Novo produto
+      </Link>
     </div>
   );
 }

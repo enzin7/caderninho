@@ -32,12 +32,15 @@ export default function ActionForm({
   action,
   resetOnSuccess = false,
   className,
+  id,
   children,
 }: {
   action: (fd: FormData) => Promise<ActionResult>;
   resetOnSuccess?: boolean;
   className?: string;
-  children: React.ReactNode;
+  /** para um botão de fora (atributo `form`) enviar este formulário */
+  id?: string;
+  children?: React.ReactNode;
 }) {
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -46,6 +49,7 @@ export default function ActionForm({
   return (
     <form
       ref={ref}
+      id={id}
       className={className}
       onSubmit={(e) => {
         e.preventDefault();

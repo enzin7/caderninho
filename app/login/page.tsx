@@ -1,19 +1,57 @@
-"use client";
-
-import { useActionState } from "react";
+import Link from "next/link";
 import { login } from "../actions";
+import ActionForm from "@/components/ActionForm";
+import Submit from "@/components/Submit";
+import AuthShell from "@/components/AuthShell";
 
 export default function Login() {
-  const [error, action, pending] = useActionState(login, null);
   return (
-    <form action={action} className="mt-24 space-y-4 text-center">
-      <div className="text-6xl">🍫</div>
-      <h1 className="text-2xl font-bold">Brownie Fiado</h1>
-      <input name="password" type="password" placeholder="Senha" className="input text-center" autoFocus />
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      <button className="btn w-full" disabled={pending}>
-        Entrar
-      </button>
-    </form>
+    <AuthShell
+      title={
+        <>
+          Seu fiado,
+          <br />
+          em dia.
+        </>
+      }
+      subtitle="Entre para anotar vendas e cobrar seus clientes pelo WhatsApp."
+    >
+      <ActionForm action={login} className="flex flex-col gap-3">
+        <div>
+          <label htmlFor="email" className="label">
+            E-mail
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="voce@email.com"
+            className="input h-13 rounded-[14px]"
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor="password" className="label">
+            Senha
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            className="input h-13 rounded-[14px]"
+            required
+          />
+        </div>
+        <Submit className="btn-dark mt-1">Entrar</Submit>
+      </ActionForm>
+      <p className="text-center text-sm text-muted">
+        Ainda não tem conta?{" "}
+        <Link href="/cadastro" className="font-semibold text-accent">
+          Criar meu caderninho
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

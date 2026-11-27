@@ -54,8 +54,8 @@ export default function SendBill({
         if (pix)
           copyText(pix).then((ok) =>
             ok
-              ? toast("📋 Código PIX copiado. Envie a cobrança e depois cole e envie o código.", "info")
-              : toast("Não consegui copiar o código PIX. Use “Ver msg” na Cobrança e copie de lá.", "warning"),
+              ? toast("Código PIX copiado. Envie a cobrança e depois cole e envie o código.", "info")
+              : toast("Não consegui copiar o código PIX. Use “Ver mensagem” na Cobrança e copie de lá.", "warning"),
           );
         else toast("Sem chave PIX na Config: a cobrança vai sem o código.", "warning");
         // Marcar como enviado só depois que o navegador abriu o link: se o estado mudar

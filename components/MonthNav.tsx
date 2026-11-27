@@ -1,30 +1,45 @@
 import Link from "next/link";
+import { IconBack, IconChevron } from "./Icons";
 
+/** Pílula "‹ nov 2026 ›" que troca o mês pelo parâmetro ?m=YYYY-MM. */
 export default function MonthNav({
   path,
   prev,
   next,
-  label,
+  start,
   isCurrent,
 }: {
   path: string;
   prev: string;
   next: string;
-  label: string;
+  start: Date;
   isCurrent: boolean;
 }) {
+  const label = start
+    .toLocaleDateString("pt-BR", { month: "short", year: "numeric", timeZone: "America/Sao_Paulo" })
+    .replace(". de ", " ")
+    .replace(" de ", " ");
   return (
-    <div className="flex items-center justify-between rounded-2xl bg-white p-1 shadow-sm">
-      <Link href={`${path}?m=${prev}`} className="px-4 py-2 text-xl">
-        ‹
+    <div className="flex h-10 items-center rounded-xl border border-line bg-white">
+      <Link
+        href={`${path}?m=${prev}`}
+        aria-label="Mês anterior"
+        className="flex h-full w-9 items-center justify-center"
+      >
+        <IconBack size={16} strokeWidth={2} />
       </Link>
-      {/* só a 1ª letra: "capitalize" do CSS deixaria "Novembro De 2026" */}
-      <span className="font-semibold first-letter:uppercase">{label}</span>
+      <span className="num text-[13px] font-semibold">{label}</span>
       {isCurrent ? (
-        <span className="px-4 py-2 text-xl text-stone-200">›</span>
+        <span aria-hidden="true" className="flex h-full w-9 items-center justify-center text-on-dark">
+          <IconChevron size={16} />
+        </span>
       ) : (
-        <Link href={`${path}?m=${next}`} className="px-4 py-2 text-xl">
-          ›
+        <Link
+          href={`${path}?m=${next}`}
+          aria-label="Próximo mês"
+          className="flex h-full w-9 items-center justify-center"
+        >
+          <IconChevron size={16} />
         </Link>
       )}
     </div>
