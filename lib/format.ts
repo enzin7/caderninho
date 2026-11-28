@@ -158,3 +158,30 @@ export const fmtTime = (d: Date) =>
 
 /** "e-mail" válido o suficiente para cadastro */
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+export type CustomCatInfo = { id: number; name: string; color: string };
+
+/** Resolve label e cor de uma categoria de despesa (sistema ou personalizada). */
+export function getExpenseCategoryInfo(value: string, customs: CustomCatInfo[] = []) {
+  const sys = EXPENSE_CATEGORIES[value as ExpenseCategory];
+  if (sys) return { label: sys.label, color: sys.color };
+  const id = value.startsWith("c:") ? Number(value.slice(2)) : NaN;
+  const c = customs.find((x) => x.id === id);
+  return c ? { label: c.name, color: c.color } : { label: value, color: "#9A9A94" };
+}
+
+/** Resolve label e classe de badge de um vínculo (sistema ou personalizado). */
+export function getCustomerTypeInfo(value: string, customs: CustomCatInfo[] = []) {
+  const sys = CUSTOMER_TYPES[value as CustomerType];
+  if (sys) return { label: sys.label, badgeClass: sys.color };
+  const id = value.startsWith("c:") ? Number(value.slice(2)) : NaN;
+  const c = customs.find((x) => x.id === id);
+  return { label: c?.name ?? value, badgeClass: "bg-subtle text-ink-2" };
+}
+
+/** "c:42" → 42 (id de categoria personalizada); outro → null */
+export const customCategoryId = (v: string): number | null => {
+  if (!v.startsWith("c:")) return null;
+  const id = Number(v.slice(2));
+  return Number.isInteger(id) && id > 0 ? id : null;
+};

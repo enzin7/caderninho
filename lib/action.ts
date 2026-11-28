@@ -8,6 +8,8 @@ export type ActionResult = {
   redirectTo?: string;
   /** `name` do campo com erro: o formulário foca e marca em vermelho */
   field?: string;
+  /** payload extra (ex.: categoria recém-criada) */
+  data?: unknown;
 };
 
 export type ToastKind = "success" | "error" | "warning" | "info";

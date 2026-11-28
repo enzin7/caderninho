@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import {
   brl,
   checkPhone,
+  customCategoryId,
   isCustomerType,
   isEmail,
   isExpenseCategory,
@@ -102,10 +103,14 @@ export async function login(fd: FormData): Promise<ActionResult> {
   if (!email) return fail("Digite seu e-mail.", "email");
   if (!password) return fail("Digite sua senha.", "password");
   return attempt(async () => {
-    const user = await db.user.findUnique({ where: { email }, select: { id: true, passwordHash: true } });
+    const user = await db.user.findUnique({
+      where: { email },
+      select: { id: true, passwordHash: true, blocked: true },
+    });
     // confere a senha mesmo sem conta, para não revelar quais e-mails existem
     const ok = await checkPassword(password, user?.passwordHash);
     if (!user || !ok) return fail("E-mail ou senha incorretos.", "password");
+    if (user.blocked) return fail("Conta suspensa. Entre em contato para regularizar o pagamento.", "email");
     await startSession(user.id);
     return success("Bem-vindo(a) de volta!", { redirectTo: "/" });
   });
@@ -135,7 +140,7 @@ export async function logout(): Promise<ActionResult> {
 }
 
 // ---------- clientes ----------
-/** Valida nome, WhatsApp, endereço e vínculo do formulário de cliente; erro já aponta o campo. */
+/** Valida nome, WhatsApp e endereço do formulário de cliente (tipo é validado em createCustomer/updateCustomer). */
 function readCustomer(fd: FormData) {
   const name = s(fd, "name").replace(/\s+/g, " ");
   const address = s(fd, "address").replace(/\s+/g, " ");
@@ -144,8 +149,7 @@ function readCustomer(fd: FormData) {
   if (name.length < 2) return fail("Nome curto demais: digite pelo menos 2 letras.", "name");
   const phone = checkPhone(s(fd, "phone"));
   if ("error" in phone) return fail(phone.error, "phone");
-  if (!isCustomerType(type))
-    return fail("Escolha o vínculo do cliente (Estagiário, Jovem Aprendiz, CLT, Supervisor ou Externo).", "type");
+  if (!type) return fail("Escolha o vínculo do cliente.", "type");
   return { name, phone: phone.phone, address, type };
 }
 
@@ -160,6 +164,11 @@ export async function createCustomer(fd: FormData): Promise<ActionResult> {
   const c = readCustomer(fd);
   if ("ok" in c) return c;
   return asUser(async (userId) => {
+    if (!isCustomerType(c.type)) {
+      const cid = customCategoryId(c.type);
+      if (!cid || !(await db.customCategory.findFirst({ where: { id: cid, userId, kind: "CUSTOMER_TYPE" } })))
+        return fail("Vínculo inválido. Escolha um da lista.", "type");
+    }
     const dup = await sameName(userId, c.name);
     const created = await db.customer.create({ data: { ...c, userId } });
     revalidatePath("/");
@@ -183,6 +192,11 @@ export async function updateCustomer(fd: FormData): Promise<ActionResult> {
   const c = readCustomer(fd);
   if ("ok" in c) return c; // nada é salvo se algum campo estiver errado
   return asUser(async (userId) => {
+    if (!isCustomerType(c.type)) {
+      const cid = customCategoryId(c.type);
+      if (!cid || !(await db.customCategory.findFirst({ where: { id: cid, userId, kind: "CUSTOMER_TYPE" } })))
+        return fail("Vínculo inválido. Escolha um da lista.", "type");
+    }
     const dup = await sameName(userId, c.name, id);
     const { count } = await db.customer.updateMany({ where: { id, userId }, data: c });
     if (!count) return fail("Cliente não encontrado. Atualize a tela.");
@@ -424,12 +438,17 @@ export async function addExpense(fd: FormData): Promise<ActionResult> {
   const category = s(fd, "category");
   if (!description) return fail("Diga o que foi comprado, ex.: Chocolate 1kg.", "description");
   if (amount <= 0) return fail("Valor inválido: digite quanto custou em reais, ex.: 42,90.", "amount");
-  if (!isExpenseCategory(category)) return fail("Escolha a categoria da despesa.", "category");
+  if (!category) return fail("Escolha a categoria da despesa.", "category");
   const method = s(fd, "method");
   if (method && !Object.hasOwn(METHODS, method)) return fail("Forma de pagamento inválida.", "method");
   const date = s(fd, "date");
   if (date && date > brtNow().toISOString().slice(0, 10)) return fail("A data não pode ser no futuro.", "date");
   return asUser(async (userId) => {
+    if (!isExpenseCategory(category)) {
+      const cid = customCategoryId(category);
+      if (!cid || !(await db.customCategory.findFirst({ where: { id: cid, userId, kind: "EXPENSE" } })))
+        return fail("Categoria inválida. Escolha uma da lista.", "category");
+    }
     const d = dateOrNow(date);
     await db.expense.create({
       data: { userId, description, amount, category, method: (method || null) as Method | null, date: d },
@@ -452,6 +471,47 @@ export async function deleteExpense(fd: FormData): Promise<ActionResult> {
     revalidatePath("/despesas");
     revalidatePath("/financeiro");
     return success(`Despesa excluída: ${e.description}.`);
+  });
+}
+
+// ---------- categorias personalizadas ----------
+const CATEGORY_PALETTE = ["#4F81BD", "#70AD47", "#ED7D31", "#F4B942", "#9B59B6", "#E74C3C", "#1ABC9C", "#F39C12"];
+
+export async function addCustomCategory(fd: FormData): Promise<ActionResult> {
+  const name = s(fd, "name").replace(/\s+/g, " ").trim();
+  const kind = s(fd, "kind");
+  if (name.length < 2) return fail("Nome muito curto: mínimo 2 letras.", "name");
+  if (kind !== "EXPENSE" && kind !== "CUSTOMER_TYPE") return fail("Tipo inválido.");
+  return asUser(async (userId) => {
+    const dup = await db.customCategory.findFirst({
+      where: { userId, kind, name: { equals: name, mode: "insensitive" } },
+    });
+    if (dup) return fail(`Já existe uma categoria chamada "${name}".`);
+    const count = await db.customCategory.count({ where: { userId } });
+    const color = CATEGORY_PALETTE[count % CATEGORY_PALETTE.length];
+    const cat = await db.customCategory.create({
+      data: { userId, name, color, kind },
+      select: { id: true, name: true, color: true },
+    });
+    return success(`"${name}" adicionado.`, { data: cat });
+  });
+}
+
+export async function deleteCustomCategory(fd: FormData): Promise<ActionResult> {
+  const id = n(fd, "id");
+  if (!id) return fail("Categoria inválida.");
+  return asUser(async (userId) => {
+    const cat = await db.customCategory.findFirst({ where: { id, userId }, select: { name: true, kind: true } });
+    if (!cat) return fail("Categoria não encontrada.");
+    if (cat.kind === "EXPENSE") {
+      const count = await db.expense.count({ where: { userId, category: `c:${id}` } });
+      if (count > 0) return fail(`"${cat.name}" está em uso em ${count} despesa(s). Reatribua antes de excluir.`);
+    } else {
+      const count = await db.customer.count({ where: { userId, type: `c:${id}` } });
+      if (count > 0) return fail(`"${cat.name}" está em uso em ${count} cliente(s). Reatribua antes de excluir.`);
+    }
+    await db.customCategory.delete({ where: { id } });
+    return success(`"${cat.name}" excluído.`);
   });
 }
 

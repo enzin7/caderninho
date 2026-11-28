@@ -1,3 +1,4 @@
+import { db } from "@/lib/db";
 import { createCustomer } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import ActionForm from "@/components/ActionForm";
@@ -12,8 +13,16 @@ export default async function NovoCliente({
 }: {
   searchParams: Promise<{ nome?: string; tel?: string }>;
 }) {
-  await requireUser();
-  const { nome = "", tel = "" } = await searchParams;
+  const userId = await requireUser();
+  const [{ nome = "", tel = "" }, customTypes] = await Promise.all([
+    searchParams,
+    db.customCategory.findMany({
+      where: { userId, kind: "CUSTOMER_TYPE" },
+      select: { id: true, name: true, color: true },
+      orderBy: { id: "asc" },
+    }),
+  ]);
+
   return (
     <ActionForm action={createCustomer} className="flex flex-col gap-4">
       <BackBar href="/" title="Novo cliente" />
@@ -49,7 +58,7 @@ export default async function NovoCliente({
           autoComplete="street-address"
         />
       </div>
-      <CustomerTypePicker />
+      <CustomerTypePicker initialCustoms={customTypes} />
       <BottomBar>
         <Submit className="btn flex-1">Cadastrar cliente</Submit>
       </BottomBar>

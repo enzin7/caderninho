@@ -8,36 +8,30 @@ datasource db {
   directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
-enum CustomerType {
-  ESTAGIARIO
-  JOVEM_APRENDIZ
-  CLT
-  SUPERVISOR
-  EXTERNO
-}
-
 /// Conta: cada pessoa tem o seu caderninho (clientes, produtos, despesas e config separados).
 model User {
-  id           Int        @id @default(autoincrement())
-  email        String     @unique // sempre minúsculo
-  name         String // nome do negócio
-  passwordHash String // scrypt$salt$hash (lib/password.ts)
-  createdAt    DateTime   @default(now())
-  customers    Customer[]
-  products     Product[]
-  expenses     Expense[]
-  settings     Settings?
+  id               Int              @id @default(autoincrement())
+  email            String           @unique // sempre minúsculo
+  name             String // nome do negócio
+  passwordHash     String // scrypt$salt$hash (lib/password.ts)
+  blocked          Boolean          @default(false) // bloqueado por inadimplência
+  createdAt        DateTime         @default(now())
+  customers        Customer[]
+  products         Product[]
+  expenses         Expense[]
+  settings         Settings?
+  customCategories CustomCategory[]
 }
 
 model Customer {
-  id        Int          @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   userId    Int
   name      String
-  phone     String       @default("") // "" = sem WhatsApp; senão 55DDDNUMERO
-  address   String       @default("") // endereço completo (opcional)
-  type      CustomerType @default(EXTERNO) // vínculo com a empresa
-  createdAt DateTime     @default(now())
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone     String   @default("") // "" = sem WhatsApp; senão 55DDDNUMERO
+  address   String   @default("") // endereço completo (opcional)
+  type      String   @default("EXTERNO") // vínculo: chave do sistema ("CLT") ou "c:{id}" customizado
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   orders    Order[]
   payments  Payment[]
 
@@ -96,26 +90,35 @@ model Payment {
   @@index([paidAt])
 }
 
-enum ExpenseCategory {
-  INGREDIENTE
-  EMBALAGEM
-  GAS_LUZ
-  ENTREGA
-  OUTRO
-}
-
 model Expense {
-  id          Int             @id @default(autoincrement())
+  id          Int           @id @default(autoincrement())
   userId      Int
   description String
   amount      Int // centavos
-  category    ExpenseCategory @default(INGREDIENTE)
+  category    String        @default("INGREDIENTE") // chave do sistema ou "c:{id}" customizado
   method      PaymentMethod? // como pagou (despesas antigas: sem informação)
-  date        DateTime        @default(now()) // data da compra
-  createdAt   DateTime        @default(now())
-  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime      @default(now()) // data da compra
+  createdAt   DateTime      @default(now())
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, date])
+}
+
+enum CategoryKind {
+  EXPENSE
+  CUSTOMER_TYPE
+}
+
+/// Categorias criadas pelo usuário para despesas e vínculos de cliente.
+model CustomCategory {
+  id     Int          @id @default(autoincrement())
+  userId Int
+  name   String
+  color  String       @default("#9A9A94")
+  kind   CategoryKind
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
 }
 
 /// Uma linha por conta; leia sempre por getSettings(userId).

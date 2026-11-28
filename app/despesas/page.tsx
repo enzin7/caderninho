@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { brl, EXPENSE_CATEGORIES, METHODS, type ExpenseCategory } from "@/lib/format";
+import { brl, EXPENSE_CATEGORIES, getExpenseCategoryInfo, METHODS, type ExpenseCategory } from "@/lib/format";
 import { monthRange } from "@/lib/month";
 import { deleteExpense } from "@/app/actions";
 import ActionForm from "@/components/ActionForm";
@@ -19,7 +19,7 @@ const monOf = (d: Date) =>
 export default async function Despesas({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const r = monthRange((await searchParams).m);
   const userId = await requireUser();
-  const [expenses, receivedAgg] = await Promise.all([
+  const [expenses, receivedAgg, customCats] = await Promise.all([
     db.expense.findMany({
       where: { userId, date: { gte: r.start, lt: r.end } },
       orderBy: [{ date: "desc" }, { id: "desc" }],
@@ -28,16 +28,28 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
       where: { customer: { userId }, paidAt: { gte: r.start, lt: r.end } },
       _sum: { amount: true },
     }),
+    db.customCategory.findMany({
+      where: { userId, kind: "EXPENSE" },
+      select: { id: true, name: true, color: true },
+    }),
   ]);
 
   const total = expenses.reduce((s, e) => s + e.amount, 0);
   const result = (receivedAgg._sum.amount ?? 0) - total;
-  const byCategory = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((c) => ({
+
+  const systemItems = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((c) => ({
     key: c,
     label: EXPENSE_CATEGORIES[c].label,
     color: EXPENSE_CATEGORIES[c].color,
     value: expenses.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0),
   }));
+  const customItems = customCats.map((c) => ({
+    key: `c:${c.id}`,
+    label: c.name,
+    color: c.color,
+    value: expenses.filter((e) => e.category === `c:${c.id}`).reduce((s, e) => s + e.amount, 0),
+  }));
+  const byCategory = [...systemItems, ...customItems].filter((c) => c.value > 0);
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -74,7 +86,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">{e.description}</span>
                     <span className="block text-xs text-muted">
-                      {EXPENSE_CATEGORIES[e.category].label}
+                      {getExpenseCategoryInfo(e.category, customCats).label}
                       {e.method && ` · ${METHODS[e.method].label}`}
                     </span>
                   </span>

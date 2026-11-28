@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import { addExpense } from "@/app/actions";
-import { EXPENSE_CATEGORIES, maskCurrency, type ExpenseCategory } from "@/lib/format";
+import { maskCurrency } from "@/lib/format";
 import ActionForm from "./ActionForm";
 import Submit from "./Submit";
 import { BottomBar } from "./Header";
+import CategoryPicker from "./CategoryPicker";
+
+type CustomCat = { id: number; name: string; color: string };
 
 const dayStr = (offsetDays: number) =>
   new Date(Date.now() - 3 * 3600e3 - offsetDays * 864e5).toISOString().slice(0, 10);
@@ -16,10 +19,8 @@ const METHODS_OFFERED = [
   ["CARTAO", "Cartão"],
 ] as const;
 
-/** Tela "Nova despesa": valor grande, descrição, categoria, data (hoje/ontem/outra) e como pagou. */
-export default function ExpenseForm() {
+export default function ExpenseForm({ customCategories }: { customCategories: CustomCat[] }) {
   const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState<ExpenseCategory>("INGREDIENTE");
   const [when, setWhen] = useState<"hoje" | "ontem" | "outra">("hoje");
   const [other, setOther] = useState(dayStr(2));
   const [method, setMethod] = useState("PIX");
@@ -66,25 +67,13 @@ export default function ExpenseForm() {
         />
       </div>
 
-      <fieldset>
-        <legend className="label">Categoria</legend>
-        <input type="hidden" name="category" value={category} />
-        <div className="flex flex-wrap gap-2">
-          {(Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={category === c}
-              onClick={() => setCategory(c)}
-              className={`h-10 rounded-full border px-3.5 text-sm font-medium ${
-                category === c ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2"
-              }`}
-            >
-              {EXPENSE_CATEGORIES[c].label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <CategoryPicker
+        kind="EXPENSE"
+        fieldName="category"
+        label="Categoria"
+        defaultValue="INGREDIENTE"
+        initialCustoms={customCategories}
+      />
 
       <fieldset>
         <legend className="label">Data</legend>

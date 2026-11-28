@@ -4,7 +4,8 @@ import ActionForm from "@/components/ActionForm";
 import Submit from "@/components/Submit";
 import AuthShell from "@/components/AuthShell";
 
-export default function Login() {
+export default async function Login({ searchParams }: { searchParams: Promise<{ suspensa?: string }> }) {
+  const { suspensa } = await searchParams;
   return (
     <AuthShell
       title={
@@ -16,6 +17,11 @@ export default function Login() {
       }
       subtitle="Entre para anotar vendas e cobrar seus clientes pelo WhatsApp."
     >
+      {suspensa && (
+        <div className="rounded-[14px] bg-[#fdecea] px-4 py-3 text-sm font-medium text-danger">
+          Conta suspensa por falta de pagamento. Entre em contato para regularizar.
+        </div>
+      )}
       <ActionForm action={login} className="flex flex-col gap-3">
         <div>
           <label htmlFor="email" className="label">

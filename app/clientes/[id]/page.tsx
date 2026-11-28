@@ -20,7 +20,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
   const id = toId((await params).id);
   if (!id) notFound();
   const userId = await requireUser();
-  const [customer, products, bills] = await Promise.all([
+  const [customer, products, bills, customTypes] = await Promise.all([
     db.customer.findFirst({
       where: { id, userId },
       include: {
@@ -30,6 +30,11 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
     }),
     db.product.findMany({ where: { userId, active: true }, orderBy: { name: "asc" } }),
     getBills(userId, id),
+    db.customCategory.findMany({
+      where: { userId, kind: "CUSTOMER_TYPE" },
+      select: { id: true, name: true, color: true },
+      orderBy: { id: "asc" },
+    }),
   ]);
   if (!customer) notFound();
 
@@ -55,7 +60,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
 
       <div>
         <h1 className="flex flex-wrap items-center gap-2 font-display text-[28px] leading-tight font-bold tracking-[-0.03em]">
-          {customer.name} <CustomerTypeBadge type={customer.type} />
+          {customer.name} <CustomerTypeBadge type={customer.type} customs={customTypes} />
         </h1>
         <div className="num mt-0.5 text-[13px] text-muted">
           {prettyPhone(customer.phone)} · cliente desde {fmtMonthYear(customer.createdAt)}
@@ -197,7 +202,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
                 autoComplete="street-address"
               />
             </div>
-            <CustomerTypePicker defaultValue={customer.type} />
+            <CustomerTypePicker defaultValue={customer.type} initialCustoms={customTypes} />
             <Submit className="btn-dark w-full">Salvar</Submit>
           </ActionForm>
           <ActionForm action={deleteCustomer} className="mt-2">
