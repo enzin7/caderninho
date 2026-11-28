@@ -60,6 +60,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
         <div className="num mt-0.5 text-[13px] text-muted">
           {prettyPhone(customer.phone)} · cliente desde {fmtMonthYear(customer.createdAt)}
         </div>
+        {customer.address && <div className="mt-0.5 text-[13px] text-muted">{customer.address}</div>}
       </div>
 
       <div className="card-dark flex flex-col gap-3">
@@ -68,6 +69,9 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
           {bill && <span>desde {fmtDate(bill.since)}</span>}
         </div>
         <div className="num font-display text-[34px] font-bold tracking-[-0.03em]">{brl(bill?.total ?? 0)}</div>
+        {bill && bill.credit > 0 && (
+          <div className="text-xs text-on-dark">{brl(bill.credit)} já recebido parcialmente</div>
+        )}
         {bill && (
           <div className="grid grid-cols-2 gap-2">
             <SendBill
@@ -137,11 +141,14 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
                 <div className="flex justify-between">
                   <span className="num">
                     {fmtDate(p.paidAt)} · {METHODS[p.method].label}
+                    {p.orders.length === 0 && <span className="ml-1 text-muted"> · Parcial</span>}
                   </span>
                   <span className="num font-semibold text-accent">{brl(p.amount)}</span>
                 </div>
                 <div className="text-xs text-muted">
-                  {p.orders.map((o) => `${o.quantity}x ${o.productName}`).join(", ")}
+                  {p.orders.length > 0
+                    ? p.orders.map((o) => `${o.quantity}x ${o.productName}`).join(", ")
+                    : "Recebimento parcial"}
                 </div>
               </li>
             ))}
@@ -175,6 +182,19 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
                 placeholder="34 99999-9999"
                 inputMode="tel"
                 autoComplete="tel-national"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="c-address-edit">
+                Endereço <span className="font-normal text-muted">(opcional)</span>
+              </label>
+              <input
+                id="c-address-edit"
+                name="address"
+                className="input"
+                defaultValue={customer.address}
+                placeholder="Ex.: Rua das Flores, 123 – Centro"
+                autoComplete="street-address"
               />
             </div>
             <CustomerTypePicker defaultValue={customer.type} />

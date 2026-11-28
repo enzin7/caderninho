@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { markPaid } from "@/app/actions";
-import { brl, METHODS, type Method } from "@/lib/format";
+import { brl, maskCurrency, parsePrice, METHODS, type Method } from "@/lib/format";
 import { OFFLINE_MSG, toast, toastResult, type ActionResult } from "@/lib/action";
 
-/** Botão "Recebi": abre a folha para escolher como o cliente pagou e quita tudo que está em aberto. */
+/** Botão "Recebi": abre folha para registrar quanto foi recebido e como. Suporta pagamento parcial. */
 export default function PayButton({
   customerId,
   name,
@@ -20,19 +20,30 @@ export default function PayButton({
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [amountDisplay, setAmountDisplay] = useState("");
   const [pending, start] = useTransition();
 
+  const amountCents = amountDisplay ? parsePrice(amountDisplay) : 0;
+  const isPartial = amountCents > 0 && amountCents < total;
+
+  function openSheet() {
+    setAmountDisplay(total > 0 ? (total / 100).toFixed(2).replace(".", ",") : "");
+    setOpen(true);
+  }
+
   function pay(method: Method) {
+    if (amountCents <= 0) return;
     const fd = new FormData();
     fd.set("customerId", String(customerId));
     fd.set("method", method);
+    fd.set("amount", amountDisplay);
     start(async () => {
       let r: ActionResult;
       try {
         r = await markPaid(fd);
       } catch {
         toast(OFFLINE_MSG, "error");
-        return; // deixa aberto para tentar de novo
+        return;
       }
       toastResult(r);
       if (r.ok) setOpen(false);
@@ -41,7 +52,7 @@ export default function PayButton({
 
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
+      <button type="button" className={className} onClick={openSheet}>
         {children}
       </button>
       {open && (
@@ -52,17 +63,29 @@ export default function PayButton({
             className="mx-auto w-full max-w-lg space-y-4 rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ink"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="text-center">
-              <div className="text-sm text-muted">{name} pagou</div>
-              <div className="num font-display text-[34px] font-bold tracking-[-0.03em]">{brl(total)}</div>
-              <div className="mt-1 text-sm text-muted">Como pagou?</div>
+            <div className="flex flex-col items-center gap-1">
+              <div className="text-sm text-muted">Quanto recebeu de {name}?</div>
+              <span className="flex items-baseline gap-1.5">
+                <span className="font-display text-[22px] font-semibold text-muted">R$</span>
+                <input
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  autoComplete="off"
+                  value={amountDisplay}
+                  onChange={(e) => setAmountDisplay(maskCurrency(e.target.value))}
+                  style={{ width: `${Math.max(4, amountDisplay.length) * 0.62 + 0.2}em` }}
+                  className="num max-w-[14rem] rounded-lg bg-transparent text-left font-display text-[42px] font-bold tracking-[-0.04em] outline-none placeholder:text-line"
+                />
+              </span>
+              {isPartial && <div className="text-xs text-muted">Total em aberto: {brl(total)} · pagamento parcial</div>}
             </div>
+            <div className="text-center text-sm text-muted">Como pagou?</div>
             <div className="grid grid-cols-2 gap-2">
               {(Object.keys(METHODS) as Method[]).map((m) => (
                 <button
                   key={m}
                   type="button"
-                  disabled={pending}
+                  disabled={pending || amountCents <= 0}
                   onClick={() => pay(m)}
                   className="h-14 rounded-[14px] border-[1.5px] border-line text-[15px] font-semibold active:border-ink disabled:opacity-50"
                 >

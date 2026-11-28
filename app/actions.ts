@@ -135,9 +135,10 @@ export async function logout(): Promise<ActionResult> {
 }
 
 // ---------- clientes ----------
-/** Valida nome, WhatsApp e vínculo do formulário de cliente; erro já aponta o campo. */
+/** Valida nome, WhatsApp, endereço e vínculo do formulário de cliente; erro já aponta o campo. */
 function readCustomer(fd: FormData) {
   const name = s(fd, "name").replace(/\s+/g, " ");
+  const address = s(fd, "address").replace(/\s+/g, " ");
   const type = s(fd, "type");
   if (!name) return fail("Informe o nome do cliente.", "name");
   if (name.length < 2) return fail("Nome curto demais: digite pelo menos 2 letras.", "name");
@@ -145,7 +146,7 @@ function readCustomer(fd: FormData) {
   if ("error" in phone) return fail(phone.error, "phone");
   if (!isCustomerType(type))
     return fail("Escolha o vínculo do cliente (Estagiário, Jovem Aprendiz, CLT, Supervisor ou Externo).", "type");
-  return { name, phone: phone.phone, type };
+  return { name, phone: phone.phone, address, type };
 }
 
 /** Já existe outro cliente da conta com esse nome (sem diferenciar maiúsculas)? */
@@ -290,6 +291,7 @@ export async function deleteOrder(fd: FormData): Promise<ActionResult> {
 export async function markPaid(fd: FormData): Promise<ActionResult> {
   const customerId = n(fd, "customerId");
   const method = s(fd, "method");
+  const amountStr = s(fd, "amount"); // valor digitado; vazio = quitar tudo
   if (!customerId) return fail("Cliente inválido. Atualize a tela.");
   if (!Object.hasOwn(METHODS, method)) return fail("Escolha a forma de pagamento.");
   const m = method as Method;
@@ -297,21 +299,48 @@ export async function markPaid(fd: FormData): Promise<ActionResult> {
   return asUser(async (userId) => {
     if (!(await db.customer.findFirst({ where: { id: customerId, userId }, select: { id: true } })))
       return fail("Cliente não encontrado. Atualize a tela.");
-    const amount = await db.$transaction(async (tx) => {
+
+    const result = await db.$transaction(async (tx) => {
       const open = await tx.order.findMany({ where: { customerId, paidAt: null } });
-      if (!open.length) return 0;
-      const amount = open.reduce((sum, o) => sum + o.quantity * o.unitPrice, 0);
-      const paidAt = new Date();
-      const payment = await tx.payment.create({ data: { customerId, amount, method: m, paidAt } });
-      await tx.order.updateMany({
-        where: { id: { in: open.map((o) => o.id) } },
-        data: { paidAt, paymentId: payment.id },
+      if (!open.length) return { amount: 0, partial: false };
+
+      const openTotal = open.reduce((sum, o) => sum + o.quantity * o.unitPrice, 0);
+      // créditos parciais já registrados mas não vinculados a pedidos
+      const unapplied = await tx.payment.findMany({
+        where: { customerId, orders: { none: {} } },
+        select: { amount: true },
       });
-      return amount;
+      const creditTotal = unapplied.reduce((s, p) => s + p.amount, 0);
+      const netRemaining = Math.max(0, openTotal - creditTotal);
+
+      const requested = amountStr ? parsePrice(amountStr) : netRemaining;
+      if (requested <= 0) return { amount: 0, partial: false };
+
+      const paidAt = new Date();
+
+      if (requested >= netRemaining) {
+        // Quitação completa: fecha todos os pedidos em aberto
+        const payment = await tx.payment.create({
+          data: { customerId, amount: requested, method: m, paidAt },
+          select: { id: true },
+        });
+        await tx.order.updateMany({
+          where: { id: { in: open.map((o) => o.id) } },
+          data: { paidAt, paymentId: payment.id },
+        });
+        return { amount: requested, partial: false };
+      } else {
+        // Pagamento parcial: registra o valor sem fechar pedidos
+        await tx.payment.create({ data: { customerId, amount: requested, method: m, paidAt } });
+        return { amount: requested, partial: true };
+      }
     });
+
     refresh(customerId);
-    if (!amount) return { ok: true, kind: "info", msg: "Nada em aberto para este cliente." };
-    return success(`Pagamento de ${brl(amount)} registrado (${METHODS[m].label}).`);
+    if (!result.amount) return { ok: true, kind: "info", msg: "Nada em aberto para este cliente." };
+    if (result.partial)
+      return { ok: true, msg: `${brl(result.amount)} recebido (${METHODS[m].label}). Saldo atualizado.` };
+    return success(`Pagamento de ${brl(result.amount)} registrado (${METHODS[m].label}).`);
   });
 }
 

@@ -6,7 +6,10 @@ export type Bill = {
   id: number;
   name: string;
   phone: string;
+  /** saldo líquido devedor: pedidos em aberto menos créditos parciais já recebidos */
   total: number;
+  /** centavos já recebidos em pagamentos parciais não vinculados a pedidos */
+  credit: number;
   count: number;
   /** data do pedido em aberto mais antigo */
   since: Date;
@@ -26,12 +29,17 @@ export async function getBills(userId: number, customerId?: number): Promise<Bil
     getSettings(userId),
     db.customer.findMany({
       where: { userId, id: customerId, orders: { some: { paidAt: null } } },
-      include: { orders: { where: { paidAt: null }, orderBy: { createdAt: "asc" } } },
+      include: {
+        orders: { where: { paidAt: null }, orderBy: { createdAt: "asc" } },
+        // pagamentos parciais = pagamentos sem pedidos vinculados
+        payments: { where: { orders: { none: {} } }, select: { amount: true } },
+      },
       orderBy: { name: "asc" },
     }),
   ]);
 
-  return customers.map((c) => {
+  const bills: Bill[] = [];
+  for (const c of customers) {
     // agrupa itens iguais (mesmo produto e preço)
     const map = new Map<string, { name: string; qty: number; price: number }>();
     for (const o of c.orders) {
@@ -41,7 +49,11 @@ export async function getBills(userId: number, customerId?: number): Promise<Bil
       map.set(k, cur);
     }
     const items = [...map.values()];
-    const total = items.reduce((s, i) => s + i.qty * i.price, 0);
+    const openTotal = items.reduce((s, i) => s + i.qty * i.price, 0);
+    const credit = c.payments.reduce((s, p) => s + p.amount, 0);
+    const total = Math.max(0, openTotal - credit);
+    if (total === 0) continue; // cliente sem saldo devedor líquido
+
     const itens = items.map((i) => `• ${i.qty}x ${i.name} — ${brl(i.qty * i.price)}`).join("\n");
     const pix = settings.pixKey
       ? pixPayload({ key: settings.pixKey, name: settings.pixName, city: settings.pixCity, cents: total })
@@ -52,16 +64,18 @@ export async function getBills(userId: number, customerId?: number): Promise<Bil
       .replaceAll("{total}", brl(total))
       .replaceAll("{chave}", settings.pixKey)
       .replaceAll("{pix}", pix ? PIX_NEXT_NOTICE : "");
-    return {
+    bills.push({
       id: c.id,
       name: c.name,
       phone: c.phone,
       total,
+      credit,
       count: c.orders.length,
       since: c.orders[0].createdAt,
       message,
       pix,
       waUrl: waLink(c.phone, message),
-    };
-  });
+    });
+  }
+  return bills;
 }

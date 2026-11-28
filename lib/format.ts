@@ -131,6 +131,18 @@ export function margin(price: number, cost: number | null | undefined) {
 export const priceInput = (cents: number | null | undefined) =>
   cents ? (cents / 100).toFixed(2).replace(".", ",") : "";
 
+/**
+ * Máscara centavos-first: extrai só os dígitos do valor digitado e formata como "12,50".
+ * Funciona tanto digitando da esquerda para direita quanto deletando.
+ * "1" → "0,01" | "150" → "1,50" | "" → ""
+ */
+export function maskCurrency(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  const cents = Math.min(Number(digits), 99_999_999);
+  return cents === 0 ? "" : (cents / 100).toFixed(2).replace(".", ",");
+}
+
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 

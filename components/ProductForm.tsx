@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { deleteProduct, saveProduct } from "@/app/actions";
-import { brl, margin, parsePrice, priceInput } from "@/lib/format";
+import { brl, margin, maskCurrency, parsePrice, priceInput } from "@/lib/format";
 import ActionForm from "./ActionForm";
 import Submit from "./Submit";
 import { BottomBar } from "./Header";
@@ -48,7 +48,7 @@ export default function ProductForm({ product }: { product?: P }) {
                 inputMode="decimal"
                 placeholder="0,00"
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                onChange={(e) => setPrice(maskCurrency(e.target.value))}
                 className="num font-semibold"
                 autoComplete="off"
                 required
@@ -67,7 +67,7 @@ export default function ProductForm({ product }: { product?: P }) {
                 inputMode="decimal"
                 placeholder="opcional"
                 value={cost}
-                onChange={(e) => setCost(e.target.value)}
+                onChange={(e) => setCost(maskCurrency(e.target.value))}
                 className="num"
                 autoComplete="off"
               />

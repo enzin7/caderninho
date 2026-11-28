@@ -34,6 +34,7 @@ model Customer {
   userId    Int
   name      String
   phone     String       @default("") // "" = sem WhatsApp; senão 55DDDNUMERO
+  address   String       @default("") // endereço completo (opcional)
   type      CustomerType @default(EXTERNO) // vínculo com a empresa
   createdAt DateTime     @default(now())
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)

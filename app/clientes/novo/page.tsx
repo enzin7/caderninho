@@ -37,6 +37,18 @@ export default async function NovoCliente({
           autoComplete="tel-national"
         />
       </div>
+      <div>
+        <label className="label" htmlFor="c-address">
+          Endereço <span className="font-normal text-muted">(opcional)</span>
+        </label>
+        <input
+          id="c-address"
+          name="address"
+          className="input"
+          placeholder="Ex.: Rua das Flores, 123 – Centro"
+          autoComplete="street-address"
+        />
+      </div>
       <CustomerTypePicker />
       <BottomBar>
         <Submit className="btn flex-1">Cadastrar cliente</Submit>

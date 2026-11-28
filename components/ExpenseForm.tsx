@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { addExpense } from "@/app/actions";
-import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/format";
+import { EXPENSE_CATEGORIES, maskCurrency, type ExpenseCategory } from "@/lib/format";
 import ActionForm from "./ActionForm";
 import Submit from "./Submit";
 import { BottomBar } from "./Header";
@@ -43,7 +43,7 @@ export default function ExpenseForm() {
             placeholder="0,00"
             autoComplete="off"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => setAmount(maskCurrency(e.target.value))}
             style={{ width: `${Math.max(4, amount.length) * 0.62 + 0.2}em` }}
             className="num max-w-[16rem] rounded-lg bg-transparent text-left font-display text-[52px] font-bold tracking-[-0.04em] outline-none placeholder:text-line aria-[invalid=true]:bg-[#fdecea]"
             required
