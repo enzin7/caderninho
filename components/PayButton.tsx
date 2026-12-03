@@ -56,11 +56,11 @@ export default function PayButton({
         {children}
       </button>
       {open && (
-        <div className="fixed inset-0 z-30 flex items-end bg-ink/40" onClick={() => !pending && setOpen(false)}>
+        <div className="fixed inset-0 z-30 flex items-end bg-black/40" onClick={() => !pending && setOpen(false)}>
           <div
             role="dialog"
             aria-label={`Registrar pagamento de ${name}`}
-            className="mx-auto w-full max-w-lg space-y-4 rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ink"
+            className="mx-auto w-full max-w-lg space-y-4 rounded-t-3xl bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ink"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-col items-center gap-1">

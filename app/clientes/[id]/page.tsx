@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { db } from "@/lib/db";
+import { db, getSettings } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getBills } from "@/lib/billing";
 import { brl, fmtDate, fmtMonthYear, METHODS, prettyPhone, toId, waLink } from "@/lib/format";
@@ -8,6 +8,7 @@ import PayButton from "@/components/PayButton";
 import SendBill from "@/components/SendBill";
 import Submit from "@/components/Submit";
 import AddOrder from "@/components/AddOrder";
+import CustomerShippingFields from "@/components/CustomerShippingFields";
 import CustomerTypeBadge from "@/components/CustomerTypeBadge";
 import CustomerTypePicker from "@/components/CustomerTypePicker";
 import ActionForm from "@/components/ActionForm";
@@ -20,7 +21,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
   const id = toId((await params).id);
   if (!id) notFound();
   const userId = await requireUser();
-  const [customer, products, bills, customTypes] = await Promise.all([
+  const [customer, products, bills, customTypes, settings] = await Promise.all([
     db.customer.findFirst({
       where: { id, userId },
       include: {
@@ -35,8 +36,10 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
       select: { id: true, name: true, color: true },
       orderBy: { id: "asc" },
     }),
+    getSettings(userId),
   ]);
   if (!customer) notFound();
+  const shipping = settings.shippingEnabled;
 
   const open = customer.orders;
   const bill = bills[0];
@@ -50,7 +53,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
           <a
             href={waLink(customer.phone)}
             target="_blank"
-            className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 text-[13px] font-medium"
+            className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-medium"
           >
             <IconChat size={16} />
             Conversar
@@ -82,7 +85,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
             <SendBill
               waUrl={bill.waUrl}
               pix={bill.pix}
-              className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-white text-sm font-semibold text-ink"
+              className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-surface text-sm font-semibold text-ink"
             >
               <IconSend size={16} strokeWidth={2} />
               Cobrar
@@ -102,7 +105,11 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
         )}
       </div>
 
-      <AddOrder customerId={customer.id} products={products.map((p) => ({ id: p.id, name: p.name, price: p.price }))} />
+      <AddOrder
+        customerId={customer.id}
+        products={products.map((p) => ({ id: p.id, name: p.name, price: p.price }))}
+        shipping={shipping}
+      />
 
       {open.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -189,19 +196,23 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
                 autoComplete="tel-national"
               />
             </div>
-            <div>
-              <label className="label" htmlFor="c-address-edit">
-                Endereço <span className="font-normal text-muted">(opcional)</span>
-              </label>
-              <input
-                id="c-address-edit"
-                name="address"
-                className="input"
-                defaultValue={customer.address}
-                placeholder="Ex.: Rua das Flores, 123 – Centro"
-                autoComplete="street-address"
-              />
-            </div>
+            {shipping ? (
+              <CustomerShippingFields customer={customer} />
+            ) : (
+              <div>
+                <label className="label" htmlFor="c-address-edit">
+                  Endereço <span className="font-normal text-muted">(opcional)</span>
+                </label>
+                <input
+                  id="c-address-edit"
+                  name="address"
+                  className="input"
+                  defaultValue={customer.address}
+                  placeholder="Ex.: Rua das Flores, 123 – Centro"
+                  autoComplete="street-address"
+                />
+              </div>
+            )}
             <CustomerTypePicker defaultValue={customer.type} initialCustoms={customTypes} />
             <Submit className="btn-dark w-full">Salvar</Submit>
           </ActionForm>

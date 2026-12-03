@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconBox, IconSend, IconUsers, IconWallet } from "./Icons";
+import { IconBox, IconSend, IconTruck, IconUsers, IconWallet } from "./Icons";
 
 const items = [
   { href: "/", label: "Clientes", Icon: IconUsers },
   { href: "/cobranca", label: "Cobrança", Icon: IconSend },
+  { href: "/envios", label: "Envios", Icon: IconTruck, shipping: true },
   { href: "/produtos", label: "Produtos", Icon: IconBox },
   { href: "/financeiro", label: "Financeiro", Icon: IconWallet },
 ];
@@ -16,16 +17,19 @@ const hidden = (p: string) =>
   p === "/login" ||
   p === "/cadastro" ||
   p === "/despesas/nova" ||
+  p.startsWith("/config/") ||
   p.startsWith("/clientes/") ||
   /^\/produtos\/.+/.test(p);
 
-export default function Nav() {
+/** Barra de baixo. Com "Faço envios" ligado ganha a aba Envios (5 itens). */
+export default function Nav({ shipping = false }: { shipping?: boolean }) {
   const path = usePathname();
   if (hidden(path)) return null;
+  const list = items.filter((i) => shipping || !i.shipping);
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto grid h-16 max-w-lg grid-cols-4">
-        {items.map(({ href, label, Icon }) => {
+    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+      <div className={`mx-auto grid h-16 max-w-lg ${list.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+        {list.map(({ href, label, Icon }) => {
           const active =
             href === "/"
               ? path === "/" || path === "/config"

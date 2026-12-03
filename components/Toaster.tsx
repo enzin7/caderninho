@@ -6,10 +6,10 @@ import { TOAST_EVENT, type ToastDetail, type ToastKind } from "@/lib/action";
 type T = ToastDetail & { id: number };
 
 const STYLE: Record<ToastKind, { box: string; icon: string }> = {
-  success: { box: "bg-accent text-white", icon: "✓" },
-  error: { box: "bg-danger text-white", icon: "✕" },
-  warning: { box: "bg-[#fbe3c2] text-ink", icon: "!" },
-  info: { box: "bg-ink text-white", icon: "i" },
+  success: { box: "bg-accent text-on-accent", icon: "✓" },
+  error: { box: "bg-danger text-paper", icon: "✕" },
+  warning: { box: "bg-warn-soft text-ink", icon: "!" },
+  info: { box: "bg-ink text-paper", icon: "i" },
 };
 
 let seq = 0;
@@ -21,7 +21,7 @@ export default function Toaster() {
   useEffect(() => {
     const on = (e: Event) => {
       const t = { ...(e as CustomEvent<ToastDetail>).detail, id: ++seq };
-      setList((l) => [...l.slice(-2), t]);
+      setList([t]);
       setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), t.kind === "error" ? 7000 : 3500);
     };
     window.addEventListener(TOAST_EVENT, on);

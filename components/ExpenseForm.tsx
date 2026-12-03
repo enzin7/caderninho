@@ -27,7 +27,7 @@ export default function ExpenseForm({ customCategories }: { customCategories: Cu
   const date = when === "hoje" ? dayStr(0) : when === "ontem" ? dayStr(1) : other;
 
   const seg = (on: boolean) =>
-    `h-[38px] rounded-[9px] text-sm ${on ? "bg-white font-semibold shadow-[0_1px_2px_rgba(23,24,26,.08)]" : "font-medium"}`;
+    `h-[38px] rounded-[9px] text-sm ${on ? "bg-surface font-semibold shadow-[0_1px_2px_rgba(23,24,26,.08)]" : "font-medium"}`;
 
   return (
     <ActionForm action={addExpense} className="flex flex-col gap-[18px]">
@@ -46,7 +46,7 @@ export default function ExpenseForm({ customCategories }: { customCategories: Cu
             value={amount}
             onChange={(e) => setAmount(maskCurrency(e.target.value))}
             style={{ width: `${Math.max(4, amount.length) * 0.62 + 0.2}em` }}
-            className="num max-w-[16rem] rounded-lg bg-transparent text-left font-display text-[52px] font-bold tracking-[-0.04em] outline-none placeholder:text-line aria-[invalid=true]:bg-[#fdecea]"
+            className="num max-w-[16rem] rounded-lg bg-transparent text-left font-display text-[52px] font-bold tracking-[-0.04em] outline-none placeholder:text-line aria-[invalid=true]:bg-danger-soft"
             required
           />
         </span>
@@ -73,6 +73,7 @@ export default function ExpenseForm({ customCategories }: { customCategories: Cu
         label="Categoria"
         defaultValue="INGREDIENTE"
         initialCustoms={customCategories}
+        variant="chips"
       />
 
       <fieldset>
@@ -119,7 +120,7 @@ export default function ExpenseForm({ customCategories }: { customCategories: Cu
               type="button"
               aria-pressed={method === k}
               onClick={() => setMethod(k)}
-              className={`h-11 rounded-xl border-[1.5px] bg-white text-sm ${
+              className={`h-11 rounded-xl border-[1.5px] bg-surface text-sm ${
                 method === k ? "border-ink font-semibold" : "border-line font-medium"
               }`}
             >

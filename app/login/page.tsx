@@ -18,7 +18,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       subtitle="Entre para anotar vendas e cobrar seus clientes pelo WhatsApp."
     >
       {suspensa && (
-        <div className="rounded-[14px] bg-[#fdecea] px-4 py-3 text-sm font-medium text-danger">
+        <div className="rounded-[14px] bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
           Conta suspensa por falta de pagamento. Entre em contato para regularizar.
         </div>
       )}

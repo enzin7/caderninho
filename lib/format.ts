@@ -76,7 +76,7 @@ export const METHODS = {
   PIX: { label: "PIX", color: "var(--color-accent)" },
   DINHEIRO: { label: "Dinheiro", color: "var(--color-ink)" },
   CARTAO: { label: "Cartão", color: "#9A9A94" },
-  OUTRO: { label: "Outro", color: "#D6D5D0" },
+  OUTRO: { label: "Outro", color: "var(--color-bar)" },
 } as const;
 export type Method = keyof typeof METHODS;
 
@@ -93,11 +93,11 @@ export const isCustomerType = (v: string): v is CustomerType => Object.hasOwn(CU
 
 /** categorias de despesa; `color` = cor na barra empilhada (tons de cinza, do mais escuro ao mais claro) */
 export const EXPENSE_CATEGORIES = {
-  INGREDIENTE: { label: "Ingredientes", color: "#17181A" },
-  EMBALAGEM: { label: "Embalagens", color: "#6B6B66" },
+  INGREDIENTE: { label: "Ingredientes", color: "var(--color-ink)" },
+  EMBALAGEM: { label: "Embalagens", color: "var(--color-muted)" },
   GAS_LUZ: { label: "Gás e luz", color: "#9A9A94" },
-  ENTREGA: { label: "Entrega", color: "#C9C8C2" },
-  OUTRO: { label: "Outro", color: "#E6E5E1" },
+  ENTREGA: { label: "Entrega", color: "var(--color-bar)" },
+  OUTRO: { label: "Outro", color: "var(--color-line)" },
 } as const;
 export type ExpenseCategory = keyof typeof EXPENSE_CATEGORIES;
 export const isExpenseCategory = (v: string): v is ExpenseCategory => Object.hasOwn(EXPENSE_CATEGORIES, v);

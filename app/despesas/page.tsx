@@ -95,7 +95,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                 <ActionForm action={deleteExpense} className="px-3.5 pb-3">
                   <input type="hidden" name="id" value={e.id} />
                   <Submit
-                    className="h-10 w-full rounded-xl bg-[#fdecea] text-sm font-medium text-danger"
+                    className="h-10 w-full rounded-xl bg-danger-soft text-sm font-medium text-danger"
                     confirm={`Excluir "${e.description}" (${brl(e.amount)})?`}
                   >
                     Excluir despesa
@@ -107,7 +107,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         </ul>
       )}
 
-      <Link href="/despesas/nova" className="fab bg-ink">
+      <Link href="/despesas/nova" className="fab bg-ink text-paper">
         <IconPlus />
         Nova despesa
       </Link>

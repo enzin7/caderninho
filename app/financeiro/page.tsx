@@ -60,10 +60,13 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const prodMap = new Map<number, { name: string; qty: number; total: number }>();
   const custMap = new Map<number, { id: number; name: string; total: number; buys: Set<number> }>();
   for (const o of orders) {
-    const p = prodMap.get(o.productId) ?? { name: o.productName, qty: 0, total: 0 };
-    p.qty += o.quantity;
-    p.total += o.quantity * o.unitPrice;
-    prodMap.set(o.productId, p);
+    // linha de frete (sem produto) não entra no ranking de produtos
+    if (o.productId) {
+      const p = prodMap.get(o.productId) ?? { name: o.productName, qty: 0, total: 0 };
+      p.qty += o.quantity;
+      p.total += o.quantity * o.unitPrice;
+      prodMap.set(o.productId, p);
+    }
     const c = custMap.get(o.customerId) ?? { id: o.customerId, name: o.customer.name, total: 0, buys: new Set() };
     c.total += o.quantity * o.unitPrice;
     c.buys.add(o.saleId ?? o.id);
@@ -126,7 +129,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
             <div key={i} className="flex h-full flex-1 flex-col justify-end" title={`Dia ${i + 1}: ${brl(v)}`}>
               <div
                 className={`rounded-t-[2px] ${
-                  v && i === bestDay - 1 ? "bg-accent" : i > todayIdx ? "bg-subtle" : "bg-[#c9c8c2]"
+                  v && i === bestDay - 1 ? "bg-accent" : i > todayIdx ? "bg-subtle" : "bg-bar"
                 }`}
                 style={{ height: v ? `${Math.max(4, (v / maxDay) * 100)}%` : "2px" }}
               />
@@ -198,7 +201,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                   <ActionForm action={undoPayment} className="px-3.5 pb-3">
                     <input type="hidden" name="id" value={p.id} />
                     <Submit
-                      className="h-10 w-full rounded-xl bg-[#fdecea] text-sm font-medium text-danger"
+                      className="h-10 w-full rounded-xl bg-danger-soft text-sm font-medium text-danger"
                       confirm="Estornar? Os pedidos voltam para 'em aberto'."
                     >
                       Estornar pagamento

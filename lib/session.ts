@@ -32,6 +32,13 @@ export async function signSession(userId: number) {
   return `${body}.${b64url(await crypto.subtle.sign("HMAC", await key(), enc.encode(body)))}`;
 }
 
+/** id da conta e quando a sessão foi emitida (ms), se o cookie é válido; senão null */
+export async function readSession(token: string | undefined): Promise<{ id: number; issuedAt: number } | null> {
+  const id = await verifySession(token);
+  const exp = Number(token?.split(".")[1]);
+  return id && exp ? { id, issuedAt: (exp - SESSION_MAX_AGE) * 1000 } : null;
+}
+
 /** id da conta se o cookie é válido e não expirou; senão null */
 export async function verifySession(token: string | undefined): Promise<number | null> {
   const m = token?.match(/^(\d+)\.(\d+)\.([\w-]+)$/);
