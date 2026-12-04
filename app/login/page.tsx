@@ -3,6 +3,7 @@ import { login } from "../actions";
 import ActionForm from "@/components/ActionForm";
 import Submit from "@/components/Submit";
 import AuthShell from "@/components/AuthShell";
+import PasswordInput from "@/components/PasswordInput";
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ suspensa?: string }> }) {
   const { suspensa } = await searchParams;
@@ -41,12 +42,11 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <label htmlFor="password" className="label">
             Senha
           </label>
-          <input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="current-password"
-            className="input h-13 rounded-[14px]"
+            wrapClassName="h-13 rounded-[14px]"
             required
           />
         </div>
