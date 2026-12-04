@@ -5,7 +5,7 @@ import Link from "next/link";
 import { addSale } from "@/app/actions";
 import { brl, METHODS, type Method } from "@/lib/format";
 import { OFFLINE_MSG, toast, toastResult, type ActionResult } from "@/lib/action";
-import { IconMinus } from "./Icons";
+import { IconMinus, IconTruck } from "./Icons";
 
 type P = { id: number; name: string; price: number };
 
@@ -20,7 +20,16 @@ const PAY_OPTIONS: ("FIADO" | Method)[] = ["FIADO", "PIX", "DINHEIRO", "CARTAO"]
 const payLabel = (m: "FIADO" | Method) => (m === "FIADO" ? "Fiado" : METHODS[m].label);
 
 /** Grade de produtos ("toque para somar") + barra fixa do carrinho no rodapé. */
-export default function AddOrder({ customerId, products }: { customerId: number; products: P[] }) {
+export default function AddOrder({
+  customerId,
+  products,
+  shipping = false,
+}: {
+  customerId: number;
+  products: P[];
+  /** "Faço envios" ligado: mostra o botão de lançar com entrega */
+  shipping?: boolean;
+}) {
   const [cart, setCart] = useState<Record<number, number>>({});
   const [date, setDate] = useState(today);
   const [pending, start] = useTransition();
@@ -83,7 +92,7 @@ export default function AddOrder({ customerId, products }: { customerId: number;
           return (
             <div
               key={p.id}
-              className={`relative flex min-h-16 rounded-[14px] border-[1.5px] bg-white ${q ? "border-accent" : "border-line"}`}
+              className={`relative flex min-h-16 rounded-[14px] border-[1.5px] bg-surface ${q ? "border-accent" : "border-line"}`}
             >
               <button
                 type="button"
@@ -96,7 +105,7 @@ export default function AddOrder({ customerId, products }: { customerId: number;
                   <span className="num mt-0.5 block text-[13px] text-muted">{brl(p.price)}</span>
                 </span>
                 {q > 0 && (
-                  <span className="num flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-white">
+                  <span className="num flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-on-accent">
                     {q}
                   </span>
                 )}
@@ -106,7 +115,7 @@ export default function AddOrder({ customerId, products }: { customerId: number;
                   type="button"
                   onClick={() => add(p.id, -1)}
                   aria-label={`Tirar 1 ${p.name}`}
-                  className="absolute right-1.5 bottom-1.5 flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-white text-muted"
+                  className="absolute right-1.5 bottom-1.5 flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-surface text-muted"
                 >
                   <IconMinus size={14} />
                 </button>
@@ -116,7 +125,7 @@ export default function AddOrder({ customerId, products }: { customerId: number;
         })}
       </div>
 
-      <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[calc(32rem-1.5rem)] flex-col gap-2.5 rounded-[20px] border border-line bg-white p-3.5 shadow-[0_8px_24px_rgba(23,24,26,.10)]">
+      <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[calc(32rem-1.5rem)] flex-col gap-2.5 rounded-[20px] border border-line bg-surface p-3.5 shadow-[0_8px_24px_rgba(23,24,26,.10)]">
         <div className="flex items-center justify-between gap-2 text-[13px] text-muted">
           <label className="num relative flex items-center gap-1">
             {count} {count === 1 ? "item" : "itens"} · <span className="underline">{dayLabel(date)}</span>
@@ -144,18 +153,33 @@ export default function AddOrder({ customerId, products }: { customerId: number;
               aria-checked={pay === m}
               onClick={() => setPay(m)}
               className={`h-8 rounded-[9px] text-[13px] ${
-                pay === m ? "bg-white font-semibold shadow-[0_1px_2px_rgba(23,24,26,.08)]" : "font-medium text-ink-2"
+                pay === m ? "bg-surface font-semibold shadow-[0_1px_2px_rgba(23,24,26,.08)]" : "font-medium text-ink-2"
               }`}
             >
               {payLabel(m)}
             </button>
           ))}
         </div>
-        <button type="button" className="btn" onClick={submit} disabled={pending || !count}>
-          <span className="num">
-            {pending ? "Lançando..." : `Lançar ${brl(total)}${pay === "FIADO" ? "" : ` pago no ${payLabel(pay)}`}`}
-          </span>
-        </button>
+        <div className="flex gap-2">
+          {shipping && (
+            <Link
+              href={
+                count ? `/clientes/${customerId}/entrega?i=${lines.map((p) => `${p.id}:${cart[p.id]}`).join(",")}` : "#"
+              }
+              aria-disabled={!count}
+              onClick={(e) => !count && e.preventDefault()}
+              className={`flex h-13 shrink-0 items-center gap-1.5 rounded-[14px] border border-line bg-surface px-3.5 text-sm font-semibold ${count ? "" : "opacity-50"}`}
+            >
+              <IconTruck size={18} />
+              Entrega
+            </Link>
+          )}
+          <button type="button" className="btn flex-1" onClick={submit} disabled={pending || !count}>
+            <span className="num">
+              {pending ? "Lançando..." : `Lançar ${brl(total)}${pay === "FIADO" ? "" : ` pago no ${payLabel(pay)}`}`}
+            </span>
+          </button>
+        </div>
       </div>
     </section>
   );

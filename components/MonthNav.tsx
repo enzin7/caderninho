@@ -20,7 +20,7 @@ export default function MonthNav({
     .replace(". de ", " ")
     .replace(" de ", " ");
   return (
-    <div className="flex h-10 items-center rounded-xl border border-line bg-white">
+    <div className="flex h-10 items-center rounded-xl border border-line bg-surface">
       <Link
         href={`${path}?m=${prev}`}
         aria-label="Mês anterior"

@@ -20,6 +20,69 @@
   --color-accent-on-dark: #7fd3a8;
   --color-warn: #b45309;
   --color-danger: #b42318;
+  /* tokens que mudam no modo escuro */
+  --color-surface: #ffffff; /* cards, campos, barra de navegação */
+  --color-card-dark: #17181a; /* cards de destaque (texto sempre branco) */
+  --color-on-accent: #ffffff; /* texto sobre o verde */
+  --color-danger-soft: #fdecea;
+  --color-warn-soft: #fdf6ec;
+  --color-bar: #c9c8c2; /* barras do gráfico, trilho do interruptor */
+}
+
+/* Modo escuro: classe "dark" no <html>, ou "system" quando o celular está no escuro. */
+@custom-variant dark (&:where(.dark, .dark *));
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+  --color-paper: #0f1011;
+  --color-ink: #f2f2ef;
+  --color-ink-2: #c9c8c2;
+  --color-muted: #a1a19b;
+  --color-faint: #8a8a84;
+  --color-on-dark: #b9b9b3;
+  --color-line: #2a2b2e;
+  --color-line-2: #232427;
+  --color-subtle: #2a2b2e;
+  --color-segment: #232427;
+  --color-accent: #3fb57e;
+  --color-accent-soft: #1e3328;
+  --color-accent-on-dark: #7fd3a8;
+  --color-warn: #f59e0b;
+  --color-danger: #f87171;
+  --color-surface: #17181a;
+  --color-card-dark: #26272a;
+  --color-on-accent: #0f1011;
+  --color-danger-soft: #3a1d1b;
+  --color-warn-soft: #33270f;
+  --color-bar: #4a4b4f;
+}
+@media (prefers-color-scheme: dark) {
+  html.system {
+    color-scheme: dark;
+    --color-paper: #0f1011;
+    --color-ink: #f2f2ef;
+    --color-ink-2: #c9c8c2;
+    --color-muted: #a1a19b;
+    --color-faint: #8a8a84;
+    --color-on-dark: #b9b9b3;
+    --color-line: #2a2b2e;
+    --color-line-2: #232427;
+    --color-subtle: #2a2b2e;
+    --color-segment: #232427;
+    --color-accent: #3fb57e;
+    --color-accent-soft: #1e3328;
+    --color-accent-on-dark: #7fd3a8;
+    --color-warn: #f59e0b;
+    --color-danger: #f87171;
+    --color-surface: #17181a;
+    --color-card-dark: #26272a;
+    --color-on-accent: #0f1011;
+    --color-danger-soft: #3a1d1b;
+    --color-warn-soft: #33270f;
+    --color-bar: #4a4b4f;
+  }
 }
 
 body {
@@ -46,7 +109,7 @@ input[type="date"]::-webkit-date-and-time-value {
 .input[aria-invalid="true"],
 .input-wrap:has([aria-invalid="true"]) {
   border-color: var(--color-danger);
-  box-shadow: 0 0 0 3px #fde3e1;
+  box-shadow: 0 0 0 3px var(--color-danger-soft);
 }
 fieldset[aria-invalid="true"] {
   border-radius: 0.875rem;
@@ -65,11 +128,11 @@ fieldset[aria-invalid="true"] {
     @apply font-display text-[32px] leading-tight font-bold tracking-[-0.03em];
   }
   .input {
-    @apply h-12 w-full min-w-0 rounded-xl border border-line bg-white px-3.5 text-base text-ink outline-none placeholder:text-faint focus:border-ink;
+    @apply h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-3.5 text-base text-ink outline-none placeholder:text-faint focus:border-ink;
   }
   /* campo com prefixo (ex.: "R$"): a borda fica no invólucro */
   .input-wrap {
-    @apply flex h-12 items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 focus-within:border-ink;
+    @apply flex h-12 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 focus-within:border-ink;
   }
   .input-wrap > input {
     @apply min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-faint;
@@ -81,25 +144,25 @@ fieldset[aria-invalid="true"] {
     @apply mb-1.5 block text-[13px] font-medium text-ink-2;
   }
   .btn {
-    @apply inline-flex h-13 items-center justify-center gap-2 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-white active:scale-[.98] disabled:opacity-50;
+    @apply inline-flex h-13 items-center justify-center gap-2 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-on-accent active:scale-[.98] disabled:opacity-50;
   }
   .btn-dark {
-    @apply inline-flex h-13 items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-semibold text-white active:scale-[.98] disabled:opacity-50;
+    @apply inline-flex h-13 items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-semibold text-paper active:scale-[.98] disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink active:scale-[.98] disabled:opacity-50;
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink active:scale-[.98] disabled:opacity-50;
   }
   .icon-btn {
-    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-ink active:scale-95;
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink active:scale-95;
   }
   .fab {
-    @apply fixed right-[max(1.25rem,calc(50%-15rem))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-20 flex h-13 items-center gap-2 rounded-full px-5 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(23,24,26,.18)] active:scale-[.98];
+    @apply fixed right-[max(1.25rem,calc(50%-15rem))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-20 flex h-13 items-center gap-2 rounded-full px-5 text-[15px] font-semibold shadow-[0_6px_16px_rgba(23,24,26,.18)] active:scale-[.98];
   }
   .card {
-    @apply rounded-2xl border border-line bg-white;
+    @apply rounded-2xl border border-line bg-surface;
   }
   .card-dark {
-    @apply rounded-[18px] bg-ink p-4 text-white;
+    @apply rounded-[18px] bg-card-dark p-4 text-white;
   }
   .section-title {
     @apply ml-1 text-xs font-semibold tracking-[.04em] text-muted uppercase;

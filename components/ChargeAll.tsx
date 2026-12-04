@@ -129,7 +129,7 @@ export default function ChargeAll({ bills, paid }: { bills: Bill[]; paid: Paid[]
               aria-selected={filter === k}
               onClick={() => setFilter(k)}
               className={`num h-[34px] rounded-full px-3.5 text-[13px] ${
-                filter === k ? "bg-ink font-medium text-white" : "border border-line bg-white text-ink-2"
+                filter === k ? "bg-ink font-medium text-paper" : "border border-line bg-surface text-ink-2"
               }`}
             >
               {label} {count}
@@ -170,13 +170,13 @@ export default function ChargeAll({ bills, paid }: { bills: Bill[]; paid: Paid[]
                   <div className="text-xs font-semibold text-muted">
                     1ª mensagem · {b.count} {b.count === 1 ? "item" : "itens"}
                   </div>
-                  <pre className="rounded-xl border border-line bg-white p-3 font-sans text-xs break-all whitespace-pre-wrap">
+                  <pre className="rounded-xl border border-line bg-surface p-3 font-sans text-xs break-all whitespace-pre-wrap">
                     {b.message}
                   </pre>
                   {b.pix && (
                     <>
                       <div className="text-xs font-semibold text-muted">2ª mensagem (copiada ao enviar)</div>
-                      <pre className="rounded-xl border border-line bg-white p-3 text-xs break-all whitespace-pre-wrap">
+                      <pre className="rounded-xl border border-line bg-surface p-3 text-xs break-all whitespace-pre-wrap">
                         {b.pix}
                       </pre>
                     </>

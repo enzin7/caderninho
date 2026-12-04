@@ -27,7 +27,7 @@ export default function CustomerSearch({ customers, children }: { customers: C[]
 
   return (
     <>
-      <label className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-white px-3.5 focus-within:border-ink">
+      <label className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-surface px-3.5 focus-within:border-ink">
         <IconSearch className="text-muted" />
         <input
           type="search"

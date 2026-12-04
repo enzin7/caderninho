@@ -53,13 +53,27 @@ npx next build         # compile check without touching the DB
 - `SendBill` calls `onSent` in a `setTimeout`: updating state synchronously inside the click re-renders "Enviar próximo" with the **next** customer's `href` before the browser navigates, which opened the wrong person's chat.
 - `lib/pix.ts` generates the static BR Code (EMV fields and CRC16). `normalizePixKey` guesses the key type (email, random key, CPF, CNPJ or phone).
 
+### Envios (opcional por conta)
+
+- `Settings.shippingEnabled` liga o módulo (Config → "Faço envios"). Desligado, nada de envio aparece: nem a aba **Envios** (`Nav` recebe `shipping` do layout), nem campos de endereço, nem o botão **Entrega** do carrinho.
+- `DeliveryMethod` (por conta, `kind`: `PICKUP | LOCAL | SHIPPING`) é criado com os padrões de `DEFAULT_METHODS` (`lib/shipping.ts`) na 1ª vez que o módulo é ligado; editado em `/config/envios` junto com CEP de origem, folga padrão, dias de lembrete e se pede nome completo / CPF-CNPJ.
+- Um pedido com entrega é lançado por `addShippedSale` a partir de `/clientes/[id]/entrega?i=produto:qtd,...` (o carrinho manda os itens). Ele cria as `Order`s com o mesmo `saleId`, **o frete vira uma `Order` sem produto** (`productId = null`, `productName = "Frete · Correios"`) para entrar na dívida/cobrança, e um `Shipment` (`saleId` único) com forma, datas, status e o endereço copiado. O endereço também é salvo no cliente.
+- Postar até = data de entrega − prazo do frete − folga (`postDay()` em `lib/shipping.ts`, sempre com dias "YYYY-MM-DD" em Brasília).
+- `/envios` lista os `Shipment`s não postados/entregues/cancelados agrupados em Atrasado / Hoje / Esta semana / Próximas. `/envios/[id]/agenda` devolve um `.ics` com um alarme para cada dia de `Settings.reminderDays`.
+- Linhas de frete (`productId = null`) ficam fora dos rankings de produto; qualquer código novo que agrupe por `productId` precisa tratar o `null`.
+
+### Perfil, senha e aparência
+
+- `/config/perfil` edita `User.ownerName`, `email`, `name` (nome da loja) e `city`. `/config/senha` usa `changePassword`, que grava `User.passwordChangedAt`: `requireUser()` encerra sessões emitidas antes disso (a sessão atual é reemitida).
+- Tema: `User.theme` (`light | dark | system`) + cookie `cd_theme` (`lib/theme.ts`), lido no layout para pôr a classe `dark`/`system` no `<html>` sem piscar. As cores são variáveis CSS em `app/globals.css`; no escuro elas trocam em `html.dark` e em `html.system` com `prefers-color-scheme: dark`. Use os tokens (`bg-surface` em vez de `bg-white`, `text-on-accent` sobre `bg-accent`, `text-paper` sobre `bg-ink`, `bg-card-dark` para cards escuros de texto branco, `bg-danger-soft`, `bg-warn-soft`, `bg-bar`) e não cores fixas.
+
 ### Time zone
 
 Month and day boundaries use Brasília time (fixed UTC-3, no DST) through `lib/month.ts` (`brtNow`, `brtDay`, `monthRange`). `/financeiro` and `/relatorios` take a `?m=YYYY-MM` query param. Backdated sales are stored at `T12:00:00-03:00`. Don't use plain `new Date()` for month or day logic.
 
 ### Styling
 
-The UI follows the "caderninho" design (Claude Design canvas): paper background, near-black ink, one green accent, Inter + Inter Tight (`next/font`), stroke SVG icons from `components/Icons.tsx` (no emoji). Tailwind 4 is configured in CSS (`app/globals.css`): color tokens `paper`, `ink`, `ink-2`, `muted`, `faint`, `on-dark`, `line`, `line-2`, `subtle`, `segment`, `accent`, `accent-soft`, `warn`, `danger`, font `font-display`, and component classes `.h1`, `.logo`, `.card`, `.card-dark`, `.btn` (green), `.btn-dark`, `.btn-ghost`, `.icon-btn`, `.fab`, `.input`, `.input-wrap` (input with an "R$" prefix), `.label`, `.section-title`, `.rows`, `.num` (tabular digits). Reuse these instead of repeating utility strings. Screens use `TopBar`/`BackBar`/`BottomBar` from `components/Header.tsx`. The layout is a narrow phone column (`max-w-lg`) with a fixed bottom `Nav` (Clientes, Cobrança, Produtos, Financeiro); `Nav` hides itself on form screens that have their own `BottomBar` (see `hidden()` there).
+The UI follows the "caderninho" design (Claude Design canvas): paper background, near-black ink, one green accent, Inter + Inter Tight (`next/font`), stroke SVG icons from `components/Icons.tsx` (no emoji). Tailwind 4 is configured in CSS (`app/globals.css`): color tokens `paper`, `ink`, `ink-2`, `muted`, `faint`, `on-dark`, `line`, `line-2`, `subtle`, `segment`, `accent`, `accent-soft`, `warn`, `danger`, `surface`, `card-dark`, `on-accent`, `danger-soft`, `warn-soft`, `bar` (all switch in dark mode), font `font-display`, and component classes `.h1`, `.logo`, `.card`, `.card-dark`, `.btn` (green), `.btn-dark`, `.btn-ghost`, `.icon-btn`, `.fab`, `.input`, `.input-wrap` (input with an "R$" prefix), `.label`, `.section-title`, `.rows`, `.num` (tabular digits). Reuse these instead of repeating utility strings. Screens use `TopBar`/`BackBar`/`BottomBar` from `components/Header.tsx`. The layout is a narrow phone column (`max-w-lg`) with a fixed bottom `Nav` (Clientes, Cobrança, [Envios], Produtos, Financeiro); `Nav` hides itself on form screens that have their own `BottomBar` (see `hidden()` there).
 
 ## Repo note
 

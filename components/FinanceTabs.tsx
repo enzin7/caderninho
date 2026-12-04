@@ -11,7 +11,7 @@ export default function FinanceTabs({ tab, r }: { tab: "resumo" | "despesas"; r:
       href={`${href}?m=${r.ym}`}
       aria-current={on ? "page" : undefined}
       className={`flex h-9 items-center justify-center rounded-[9px] text-sm ${
-        on ? "bg-white font-semibold shadow-[0_1px_2px_rgba(23,24,26,.08)]" : "font-medium text-ink-2"
+        on ? "bg-surface font-semibold shadow-[0_1px_2px_rgba(23,24,26,.08)]" : "font-medium text-ink-2"
       }`}
     >
       {label}

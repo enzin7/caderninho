@@ -55,7 +55,7 @@ export function Switch({
       disabled={disabled}
       onClick={onClick}
       className={`flex shrink-0 rounded-full p-[3px] transition-colors ${md ? "h-7 w-12" : "h-[26px] w-11"} ${
-        on ? "justify-end bg-accent" : "justify-start bg-[#c9c8c2]"
+        on ? "justify-end bg-accent" : "justify-start bg-bar"
       }`}
     >
       <span

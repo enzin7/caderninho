@@ -116,7 +116,7 @@ export default function ProductForm({ product }: { product?: P }) {
               type="submit"
               form="product-delete"
               aria-label="Excluir produto"
-              className="flex h-13 w-13 shrink-0 items-center justify-center rounded-[14px] border border-line bg-white text-danger"
+              className="flex h-13 w-13 shrink-0 items-center justify-center rounded-[14px] border border-line bg-surface text-danger"
               onClick={(e) => {
                 if (!window.confirm(`Excluir ${product.name}?`)) e.preventDefault();
               }}

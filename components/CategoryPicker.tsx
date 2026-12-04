@@ -33,12 +33,15 @@ export default function CategoryPicker({
   label,
   defaultValue = "",
   initialCustoms,
+  variant = "select",
 }: {
   kind: CategoryKind;
   fieldName: string;
   label: string;
   defaultValue?: string;
   initialCustoms: CustomCat[];
+  /** "chips": opções lado a lado (Nova despesa); "select": campo que abre a lista */
+  variant?: "select" | "chips";
 }) {
   const [selected, setSelected] = useState(defaultValue);
   const [customs, setCustoms] = useState(initialCustoms);
@@ -104,31 +107,64 @@ export default function CategoryPicker({
   return (
     <>
       <input type="hidden" name={fieldName} value={selected} />
-      <div>
-        <span className="label">{label}</span>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(true);
-            setShowAdd(false);
-          }}
-          className="input flex items-center justify-between text-left"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-        >
-          <span className={selectedLabel ? "" : "text-muted"}>
-            {selectedLabel ?? `Selecionar ${label.toLowerCase()}`}
-          </span>
-          <IconChevron size={15} className="shrink-0 rotate-90 text-muted" />
-        </button>
-      </div>
+      {variant === "chips" ? (
+        <fieldset>
+          <legend className="label">{label}</legend>
+          <div className="flex flex-wrap gap-2">
+            {[...systemOpts, ...customs.map((c) => ({ key: `c:${c.id}`, label: c.name }))].map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                aria-pressed={selected === o.key}
+                onClick={() => setSelected(o.key)}
+                className={`h-10 rounded-full border px-3.5 text-sm font-medium ${
+                  selected === o.key ? "border-ink bg-ink text-paper" : "border-line bg-surface text-ink-2"
+                }`}
+              >
+                {o.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(true);
+                setShowAdd(true);
+              }}
+              aria-label={`Gerenciar ${label.toLowerCase()}s`}
+              className="flex h-10 items-center gap-1 rounded-full border border-dashed border-line px-3 text-sm font-medium text-muted"
+            >
+              <IconPlus size={14} />
+              Nova
+            </button>
+          </div>
+        </fieldset>
+      ) : (
+        <div>
+          <span className="label">{label}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+              setShowAdd(false);
+            }}
+            className="input flex items-center justify-between text-left"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+          >
+            <span className={selectedLabel ? "" : "text-muted"}>
+              {selectedLabel ?? `Selecionar ${label.toLowerCase()}`}
+            </span>
+            <IconChevron size={15} className="shrink-0 rotate-90 text-muted" />
+          </button>
+        </div>
+      )}
 
       {open && (
-        <div className="fixed inset-0 z-30 flex items-end bg-ink/40" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-30 flex items-end bg-black/40" onClick={() => setOpen(false)}>
           <div
             role="dialog"
             aria-label={`Escolher ${label}`}
-            className="mx-auto w-full max-w-lg rounded-t-3xl bg-white"
+            className="mx-auto w-full max-w-lg rounded-t-3xl bg-surface"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4">

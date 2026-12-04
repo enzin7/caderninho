@@ -3,6 +3,7 @@ import { signup } from "../actions";
 import ActionForm from "@/components/ActionForm";
 import Submit from "@/components/Submit";
 import AuthShell from "@/components/AuthShell";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function Cadastro() {
   return (
@@ -42,13 +43,12 @@ export default function Cadastro() {
           <label htmlFor="password" className="label">
             Senha <span className="font-normal text-muted">(mínimo 8 caracteres)</span>
           </label>
-          <input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="new-password"
             minLength={8}
-            className="input h-13 rounded-[14px]"
+            wrapClassName="h-13 rounded-[14px]"
             required
           />
         </div>

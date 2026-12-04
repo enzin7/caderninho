@@ -15,25 +15,40 @@ model User {
   name             String // nome do negócio
   passwordHash     String // scrypt$salt$hash (lib/password.ts)
   blocked          Boolean          @default(false) // bloqueado por inadimplência
+  ownerName        String           @default("") // nome da pessoa (Editar perfil)
+  city             String           @default("") // cidade da loja, ex.: "Uberlândia, MG"
+  theme            String           @default("system") // aparência: light | dark | system
+  passwordChangedAt DateTime? // sessões emitidas antes disso são encerradas (Alterar senha)
   createdAt        DateTime         @default(now())
   customers        Customer[]
   products         Product[]
   expenses         Expense[]
   settings         Settings?
   customCategories CustomCategory[]
+  deliveryMethods  DeliveryMethod[]
 }
 
 model Customer {
-  id        Int      @id @default(autoincrement())
+  id        Int        @id @default(autoincrement())
   userId    Int
   name      String
-  phone     String   @default("") // "" = sem WhatsApp; senão 55DDDNUMERO
-  address   String   @default("") // endereço completo (opcional)
-  type      String   @default("EXTERNO") // vínculo: chave do sistema ("CLT") ou "c:{id}" customizado
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone     String     @default("") // "" = sem WhatsApp; senão 55DDDNUMERO
+  address   String     @default("") // endereço livre (opcional; usado quando "Faço envios" está desligado)
+  type      String     @default("EXTERNO") // vínculo: chave do sistema ("CLT") ou "c:{id}" customizado
+  // dados de envio (opcionais; só aparecem com "Faço envios" ligado)
+  fullName  String     @default("")
+  document  String     @default("") // CPF/CNPJ só dígitos
+  cep       String     @default("") // só dígitos
+  street    String     @default("")
+  number    String     @default("") // número e complemento
+  district  String     @default("")
+  city      String     @default("")
+  uf        String     @default("")
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   orders    Order[]
   payments  Payment[]
+  shipments Shipment[]
 
   @@index([userId])
 }
@@ -56,7 +71,7 @@ model Order {
   id          Int       @id @default(autoincrement())
   saleId      Int? // agrupa itens lançados juntos (carrinho) = id do 1º pedido da venda
   customerId  Int
-  productId   Int
+  productId   Int? // null = linha de frete (productName "Frete · Correios")
   productName String // snapshot
   unitPrice   Int // centavos (snapshot)
   quantity    Int
@@ -64,7 +79,7 @@ model Order {
   paidAt      DateTime?
   paymentId   Int?
   customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  product     Product   @relation(fields: [productId], references: [id])
+  product     Product?  @relation(fields: [productId], references: [id])
   payment     Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
 
   @@index([customerId, paidAt])
@@ -91,15 +106,15 @@ model Payment {
 }
 
 model Expense {
-  id          Int           @id @default(autoincrement())
+  id          Int            @id @default(autoincrement())
   userId      Int
   description String
   amount      Int // centavos
-  category    String        @default("INGREDIENTE") // chave do sistema ou "c:{id}" customizado
+  category    String         @default("INGREDIENTE") // chave do sistema ou "c:{id}" customizado
   method      PaymentMethod? // como pagou (despesas antigas: sem informação)
-  date        DateTime      @default(now()) // data da compra
-  createdAt   DateTime      @default(now())
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime       @default(now()) // data da compra
+  createdAt   DateTime       @default(now())
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, date])
 }
@@ -121,12 +136,81 @@ model CustomCategory {
   @@index([userId, kind])
 }
 
+enum DeliveryKind {
+  PICKUP // retirada
+  LOCAL // entrega na cidade
+  SHIPPING // envio com postagem (Correios, transportadora)
+}
+
+/// Formas de entrega da conta (criadas com os padrões na 1ª vez que "Faço envios" é ligado).
+model DeliveryMethod {
+  id        Int          @id @default(autoincrement())
+  userId    Int
+  name      String
+  kind      DeliveryKind
+  active    Boolean      @default(true)
+  sort      Int          @default(0)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shipments Shipment[]
+
+  @@index([userId])
+}
+
+enum ShipStatus {
+  CONFIRMADO
+  EM_PRODUCAO
+  PRONTO
+  EMBALADO
+  POSTADO
+  ENTREGUE
+  CANCELADO
+}
+
+/// Entrega/envio de uma venda (as linhas da venda são as Orders com o mesmo saleId).
+model Shipment {
+  id               Int             @id @default(autoincrement())
+  customerId       Int
+  saleId           Int             @unique
+  deliveryMethodId Int?
+  methodName       String // snapshot do nome da forma
+  kind             DeliveryKind
+  dueDate          DateTime? // data de entrega/evento
+  shippingDays     Int? // prazo do frete
+  bufferDays       Int? // folga
+  postDate         DateTime? // postar até (calculada, editável)
+  shippingFee      Int             @default(0) // centavos (também vira uma Order de frete)
+  trackingCode     String          @default("")
+  status           ShipStatus      @default(CONFIRMADO)
+  // endereço no momento do pedido
+  recipient        String          @default("")
+  document         String          @default("")
+  cep              String          @default("")
+  street           String          @default("")
+  number           String          @default("")
+  district         String          @default("")
+  city             String          @default("")
+  uf               String          @default("")
+  createdAt        DateTime        @default(now())
+  customer         Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  deliveryMethod   DeliveryMethod? @relation(fields: [deliveryMethodId], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([postDate])
+}
+
 /// Uma linha por conta; leia sempre por getSettings(userId).
 model Settings {
-  userId   Int    @id
-  pixKey   String @default("")
-  pixName  String @default("")
-  pixCity  String @default("")
-  template String @default("Oi {nome}!\n\nSegue o resumo das suas compras:\n{itens}\n\n*Total: {total}*\n\nChave PIX: {chave}\n\nPIX copia e cola:\n{pix}\n\nObrigado!")
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          Int     @id
+  pixKey          String  @default("")
+  pixName         String  @default("")
+  pixCity         String  @default("")
+  // envios
+  shippingEnabled Boolean @default(false)
+  originCep       String  @default("")
+  bufferDays      Int     @default(3)
+  reminderDays    Int[]   @default([14, 7, 5, 3, 1, 0])
+  askFullName     Boolean @default(true)
+  askDocument     Boolean @default(true)
+  template        String  @default("Oi {nome}!\n\nSegue o resumo das suas compras:\n{itens}\n\n*Total: {total}*\n\nChave PIX: {chave}\n\nPIX copia e cola:\n{pix}\n\nObrigado!")
+  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

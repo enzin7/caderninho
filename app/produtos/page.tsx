@@ -77,7 +77,7 @@ export default async function Produtos() {
         })}
       </div>
 
-      <Link href="/produtos/novo" className="fab bg-accent">
+      <Link href="/produtos/novo" className="fab bg-accent text-on-accent">
         <IconPlus />
         Novo produto
       </Link>

@@ -20,7 +20,20 @@ import { getUserId } from "@/lib/auth";
 import { COOKIE, SESSION_MAX_AGE, signSession } from "@/lib/session";
 import { checkPassword, hashPassword } from "@/lib/password";
 import { fail, success, type ActionResult } from "@/lib/action";
-import { normalizePixKey } from "@/lib/pix";
+import { normalizePixKey, pixPayload } from "@/lib/pix";
+import { getSettings } from "@/lib/db";
+import {
+  confirmationMessage,
+  dayToDate,
+  DEFAULT_METHODS,
+  isDeliveryKind,
+  onlyDigits,
+  postDay as calcPostDay,
+  REMINDER_OPTIONS,
+  STATUS,
+  type StatusKey,
+} from "@/lib/shipping";
+import { THEME_COOKIE, isTheme } from "@/lib/theme";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const n = (fd: FormData, k: string) => toId(fd.get(k));
@@ -31,6 +44,7 @@ function refresh(customerId?: number) {
   revalidatePath("/cobranca");
   revalidatePath("/financeiro");
   revalidatePath("/produtos");
+  revalidatePath("/envios");
 }
 
 /** Erro do banco/servidor -> mensagem para a pessoa (o detalhe técnico vai para o log). */
@@ -87,6 +101,10 @@ function dateOrNow(date?: string) {
 }
 
 // ---------- conta ----------
+async function setThemeCookie(theme: string) {
+  (await cookies()).set(THEME_COOKIE, theme, { maxAge: SESSION_MAX_AGE, path: "/", sameSite: "lax" });
+}
+
 async function startSession(userId: number) {
   (await cookies()).set(COOKIE, await signSession(userId), {
     httpOnly: true,
@@ -105,13 +123,14 @@ export async function login(fd: FormData): Promise<ActionResult> {
   return attempt(async () => {
     const user = await db.user.findUnique({
       where: { email },
-      select: { id: true, passwordHash: true, blocked: true },
+      select: { id: true, passwordHash: true, blocked: true, theme: true },
     });
     // confere a senha mesmo sem conta, para não revelar quais e-mails existem
     const ok = await checkPassword(password, user?.passwordHash);
     if (!user || !ok) return fail("E-mail ou senha incorretos.", "password");
     if (user.blocked) return fail("Conta suspensa. Entre em contato para regularizar o pagamento.", "email");
     await startSession(user.id);
+    await setThemeCookie(isTheme(user.theme) ? user.theme : "system");
     return success("Bem-vindo(a) de volta!", { redirectTo: "/" });
   });
 }
@@ -150,7 +169,30 @@ function readCustomer(fd: FormData) {
   const phone = checkPhone(s(fd, "phone"));
   if ("error" in phone) return fail(phone.error, "phone");
   if (!type) return fail("Escolha o vínculo do cliente.", "type");
-  return { name, phone: phone.phone, address, type };
+  const ship = readShipFields(fd);
+  if ("ok" in ship) return ship;
+  // endereço livre só vem no formulário quando "Faço envios" está desligado: não apaga o que já existe
+  return { name, phone: phone.phone, ...(fd.has("address") && { address }), type, ...ship };
+}
+
+/** Campos de envio do cliente: só vêm no formulário quando "Faço envios" está ligado. */
+function readShipFields(fd: FormData) {
+  if (!fd.has("cep")) return {};
+  const document = onlyDigits(s(fd, "document"));
+  const cep = onlyDigits(s(fd, "cep"));
+  if (document && document.length !== 11 && document.length !== 14)
+    return fail("CPF tem 11 números e CNPJ tem 14. Confira ou deixe em branco.", "document");
+  if (cep && cep.length !== 8) return fail("CEP tem 8 números, ex.: 38400-000.", "cep");
+  return {
+    fullName: s(fd, "fullName").replace(/\s+/g, " "),
+    document,
+    cep,
+    street: s(fd, "street"),
+    number: s(fd, "number"),
+    district: s(fd, "district"),
+    city: s(fd, "city"),
+    uf: s(fd, "uf").toUpperCase().slice(0, 2),
+  };
 }
 
 /** Já existe outro cliente da conta com esse nome (sem diferenciar maiúsculas)? */
@@ -516,25 +558,19 @@ export async function deleteCustomCategory(fd: FormData): Promise<ActionResult> 
 }
 
 // ---------- config ----------
-export async function saveSettings(fd: FormData): Promise<ActionResult> {
-  const name = s(fd, "name").replace(/\s+/g, " ");
-  const data = {
-    pixKey: s(fd, "pixKey"),
-    pixName: s(fd, "pixName"),
-    pixCity: s(fd, "pixCity"),
-    template: String(fd.get("template") ?? ""),
-  };
-  if (name.length < 2) return fail("Diga o nome do seu negócio.", "name");
-  if (!data.template.trim()) return fail("A mensagem de cobrança não pode ficar vazia.", "template");
+export async function savePix(fd: FormData): Promise<ActionResult> {
+  const data = { pixKey: s(fd, "pixKey"), pixName: s(fd, "pixName"), pixCity: s(fd, "pixCity") };
   return asUser(async (userId) => {
-    await db.$transaction([
-      db.user.update({ where: { id: userId }, data: { name } }),
-      db.settings.upsert({ where: { userId }, update: data, create: { userId, ...data } }),
-    ]);
+    await db.settings.upsert({ where: { userId }, update: data, create: { userId, ...data } });
     revalidatePath("/config");
     revalidatePath("/cobranca");
     if (!data.pixKey)
-      return { ok: true, kind: "warning", msg: "Salvo, mas sem chave PIX as cobranças vão sem o código." };
+      return {
+        ok: true,
+        kind: "warning",
+        msg: "Salvo, mas sem chave PIX as cobranças vão sem o código.",
+        redirectTo: "/config",
+      };
     // celular com 10 dígitos (DDD + 8): quase sempre falta o 9
     if (/^\+55\d{10}$/.test(normalizePixKey(data.pixKey)))
       return {
@@ -542,6 +578,366 @@ export async function saveSettings(fd: FormData): Promise<ActionResult> {
         kind: "warning",
         msg: "Salvo, mas a chave de celular tem só 10 dígitos. Celular tem 11 (DDD + 9 + número): confira se falta o 9.",
       };
-    return success("Configurações salvas.");
+    return success("Dados do PIX salvos.", { redirectTo: "/config" });
+  });
+}
+
+export async function saveTemplate(fd: FormData): Promise<ActionResult> {
+  const template = String(fd.get("template") ?? "");
+  if (!template.trim()) return fail("A mensagem de cobrança não pode ficar vazia.", "template");
+  return asUser(async (userId) => {
+    await db.settings.upsert({ where: { userId }, update: { template }, create: { userId, template } });
+    revalidatePath("/config");
+    revalidatePath("/cobranca");
+    return success("Mensagem de cobrança salva.", { redirectTo: "/config" });
+  });
+}
+
+// ---------- perfil, senha e aparência ----------
+export async function saveProfile(fd: FormData): Promise<ActionResult> {
+  const ownerName = s(fd, "ownerName").replace(/\s+/g, " ");
+  const email = s(fd, "email").toLowerCase();
+  const name = s(fd, "name").replace(/\s+/g, " ");
+  const city = s(fd, "city").replace(/\s+/g, " ");
+  if (!isEmail(email)) return fail("E-mail inválido. Confira, ex.: voce@email.com.", "email");
+  if (name.length < 2) return fail("Diga o nome da sua loja (ex.: Brownies da Ana).", "name");
+  return asUser(async (userId) => {
+    const other = await db.user.findFirst({ where: { email, id: { not: userId } }, select: { id: true } });
+    if (other) return fail("Esse e-mail já é usado em outra conta.", "email");
+    await db.user.update({ where: { id: userId }, data: { ownerName, email, name, city } });
+    revalidatePath("/config");
+    return success("Perfil salvo.", { redirectTo: "/config" });
+  });
+}
+
+/** Tentativas de senha atual errada por conta (memória do servidor: freia chute em sequência). */
+const pwFails = new Map<number, { n: number; until: number }>();
+
+export async function changePassword(fd: FormData): Promise<ActionResult> {
+  const current = String(fd.get("current") ?? "");
+  const next = String(fd.get("next") ?? "");
+  const confirm = String(fd.get("confirm") ?? "");
+  if (!current) return fail("Digite sua senha atual.", "current");
+  if (next.length < 8) return fail("A nova senha precisa ter pelo menos 8 caracteres.", "next");
+  if (next === current) return fail("A nova senha precisa ser diferente da atual.", "next");
+  if (next !== confirm) return fail("A confirmação não é igual à nova senha.", "confirm");
+  return asUser(async (userId) => {
+    const lock = pwFails.get(userId);
+    if (lock && lock.until > Date.now())
+      return fail("Muitas tentativas. Espere alguns minutos e tente de novo.", "current");
+    const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true } });
+    if (!(await checkPassword(current, user.passwordHash))) {
+      const n = (lock?.n ?? 0) + 1;
+      pwFails.set(userId, { n, until: n >= 5 ? Date.now() + 10 * 60e3 : 0 });
+      return fail("Senha atual incorreta.", "current");
+    }
+    pwFails.delete(userId);
+    await db.user.update({
+      where: { id: userId },
+      data: { passwordHash: await hashPassword(next), passwordChangedAt: new Date() },
+    });
+    // nova sessão neste aparelho; as dos outros aparelhos ficam mais antigas que a troca e caem
+    await new Promise((r) => setTimeout(r, 1100));
+    await startSession(userId);
+    return success("Senha alterada. Os outros aparelhos vão pedir para entrar de novo.", { redirectTo: "/config" });
+  });
+}
+
+export async function setTheme(theme: string): Promise<ActionResult> {
+  if (!isTheme(theme)) return fail("Aparência inválida.");
+  return asUser(async (userId) => {
+    await db.user.update({ where: { id: userId }, data: { theme } });
+    await setThemeCookie(theme);
+    return success(
+      theme === "dark"
+        ? "Modo escuro ligado."
+        : theme === "light"
+          ? "Modo claro ligado."
+          : "Aparência automática (do celular).",
+    );
+  });
+}
+
+// ---------- envios ----------
+/** cria as formas de entrega padrão na 1ª vez */
+async function ensureMethods(userId: number) {
+  if (await db.deliveryMethod.count({ where: { userId } })) return;
+  await db.deliveryMethod.createMany({ data: DEFAULT_METHODS.map((m, i) => ({ ...m, userId, sort: i })) });
+}
+
+export async function setShipping(on: boolean): Promise<ActionResult> {
+  return asUser(async (userId) => {
+    if (on) await ensureMethods(userId);
+    await db.settings.upsert({
+      where: { userId },
+      update: { shippingEnabled: !!on },
+      create: { userId, shippingEnabled: !!on },
+    });
+    revalidatePath("/", "layout");
+    return success(
+      on ? "Envios ligados: os pedidos ganham entrega, endereço e data de postagem." : "Envios desligados.",
+    );
+  });
+}
+
+export async function saveShippingSettings(fd: FormData): Promise<ActionResult> {
+  const originCep = onlyDigits(s(fd, "originCep"));
+  const bufferDays = Math.floor(Number(s(fd, "bufferDays")));
+  const reminderDays = s(fd, "reminders")
+    .split(",")
+    .map(Number)
+    .filter((d) => REMINDER_OPTIONS.includes(d));
+  const methods = s(fd, "methods")
+    .split(",")
+    .map((x) => x.split(":"))
+    .map(([id, on]) => ({ id: toId(id), active: on === "1" }))
+    .filter((m): m is { id: number; active: boolean } => !!m.id);
+  if (originCep && originCep.length !== 8) return fail("CEP de origem tem 8 números, ex.: 38400-000.", "originCep");
+  if (!Number.isInteger(bufferDays) || bufferDays < 0 || bufferDays > 30) return fail("Folga inválida (0 a 30 dias).");
+  return asUser(async (userId) => {
+    await ensureMethods(userId); // recria se as formas sumiram (ex.: após limpeza de migration)
+    await db.$transaction([
+      db.settings.upsert({
+        where: { userId },
+        update: {
+          originCep,
+          bufferDays,
+          reminderDays,
+          askFullName: fd.get("askFullName") === "on",
+          askDocument: fd.get("askDocument") === "on",
+        },
+        create: { userId },
+      }),
+      ...methods.map((m) => db.deliveryMethod.updateMany({ where: { id: m.id, userId }, data: { active: m.active } })),
+    ]);
+    revalidatePath("/config");
+    return success("Configurações de envio salvas.", { redirectTo: "/config" });
+  });
+}
+
+export async function addDeliveryMethod(fd: FormData): Promise<ActionResult> {
+  const name = s(fd, "name").replace(/\s+/g, " ");
+  const kind = s(fd, "kind");
+  if (name.length < 2) return fail("Diga o nome da forma de entrega, ex.: Jadlog.", "name");
+  if (!isDeliveryKind(kind)) return fail("Escolha o tipo: retirada, entrega local ou envio.", "kind");
+  return asUser(async (userId) => {
+    const dup = await db.deliveryMethod.findFirst({ where: { userId, name: { equals: name, mode: "insensitive" } } });
+    if (dup) return fail(`Já existe "${name}".`, "name");
+    const count = await db.deliveryMethod.count({ where: { userId } });
+    const m = await db.deliveryMethod.create({
+      data: { userId, name, kind, sort: count },
+      select: { id: true, name: true, kind: true, active: true },
+    });
+    revalidatePath("/config/envios");
+    return success(`"${name}" adicionada.`, { data: m });
+  });
+}
+
+/**
+ * Lança uma venda com entrega: itens + (frete como linha extra) + Shipment, tudo com o mesmo saleId.
+ * Também salva o endereço no cliente (para o próximo pedido vir preenchido).
+ */
+export async function addShippedSale(input: {
+  customerId: number;
+  items: { productId: number; quantity: number }[];
+  methodId: number;
+  dueDay: string;
+  shippingDays: number;
+  bufferDays: number;
+  postDay: string;
+  fee: string;
+  address: {
+    recipient: string;
+    document: string;
+    cep: string;
+    street: string;
+    number: string;
+    district: string;
+    city: string;
+    uf: string;
+  };
+}): Promise<ActionResult> {
+  const cid = toId(input?.customerId);
+  const methodId = toId(input?.methodId);
+  if (!cid) return fail("Cliente inválido. Atualize a tela.");
+  if (!methodId) return fail("Escolha a forma de entrega.");
+  const valid = (Array.isArray(input.items) ? input.items : [])
+    .map((i) => ({ productId: toId(i?.productId), quantity: Math.floor(Number(i?.quantity)) }))
+    .filter((i): i is { productId: number; quantity: number } => !!i.productId && i.quantity > 0);
+  if (!valid.length) return fail("Adicione ao menos um produto.");
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const dueDay = day.test(input.dueDay ?? "") ? input.dueDay : "";
+  const fee = parsePrice(String(input.fee ?? ""));
+  const a = input.address ?? ({} as typeof input.address);
+  const clean = (v: unknown) =>
+    String(v ?? "")
+      .trim()
+      .replace(/\s+/g, " ");
+  const address = {
+    recipient: clean(a.recipient),
+    document: onlyDigits(clean(a.document)),
+    cep: onlyDigits(clean(a.cep)),
+    street: clean(a.street),
+    number: clean(a.number),
+    district: clean(a.district),
+    city: clean(a.city),
+    uf: clean(a.uf).toUpperCase().slice(0, 2),
+  };
+
+  return asUser(async (userId) => {
+    const [customer, products, method, settings] = await Promise.all([
+      db.customer.findFirst({ where: { id: cid, userId } }),
+      db.product.findMany({ where: { userId, id: { in: valid.map((i) => i.productId) } } }),
+      db.deliveryMethod.findFirst({ where: { id: methodId, userId } }),
+      getSettings(userId),
+    ]);
+    if (!customer) return fail("Cliente não encontrado. Atualize a tela.");
+    if (!method) return fail("Forma de entrega não encontrada. Atualize a tela.");
+    const byId = new Map(products.map((p) => [p.id, p] as const));
+    if (valid.some((i) => !byId.has(i.productId))) return fail("Algum produto não existe mais. Atualize a tela.");
+
+    const ship = method.kind === "SHIPPING";
+    if (!dueDay) return fail(ship ? "Informe a data de entrega/evento." : "Informe a data de entrega.", "dueDay");
+    let post: string | null = null;
+    const shippingDays = Math.max(0, Math.floor(Number(input.shippingDays) || 0));
+    const bufferDays = Math.max(0, Math.floor(Number(input.bufferDays) || 0));
+    if (ship) {
+      if (!address.cep || address.cep.length !== 8) return fail("Informe o CEP de entrega (8 números).", "cep");
+      if (!address.street || !address.number) return fail("Complete o endereço: rua e número.", "number");
+      if (settings.askFullName && !address.recipient)
+        return fail("Informe o nome completo de quem recebe.", "recipient");
+      if (settings.askDocument && address.document.length !== 11 && address.document.length !== 14)
+        return fail("Informe o CPF (11 números) ou CNPJ (14) de quem recebe.", "document");
+      post = day.test(input.postDay ?? "") ? input.postDay : calcPostDay(dueDay, shippingDays, bufferDays);
+    }
+
+    const createdAt = new Date();
+    const itemsTotal = valid.reduce((sum, i) => sum + byId.get(i.productId)!.price * i.quantity, 0);
+    const total = itemsTotal + fee;
+
+    const shipment = await db.$transaction(async (tx) => {
+      const created = await tx.order.createManyAndReturn({
+        select: { id: true },
+        data: [
+          ...valid.map((i) => {
+            const p = byId.get(i.productId)!;
+            return {
+              customerId: cid,
+              productId: p.id,
+              productName: p.name,
+              unitPrice: p.price,
+              quantity: i.quantity,
+              createdAt,
+            };
+          }),
+          ...(fee > 0
+            ? [
+                {
+                  customerId: cid,
+                  productId: null,
+                  productName: `Frete · ${method.name}`,
+                  unitPrice: fee,
+                  quantity: 1,
+                  createdAt,
+                },
+              ]
+            : []),
+        ],
+      });
+      const ids = created.map((o) => o.id);
+      const saleId = Math.min(...ids);
+      await tx.order.updateMany({ where: { id: { in: ids } }, data: { saleId } });
+      if (ship)
+        await tx.customer.update({
+          where: { id: cid },
+          data: {
+            fullName: address.recipient || customer.fullName,
+            document: address.document || customer.document,
+            cep: address.cep,
+            street: address.street,
+            number: address.number,
+            district: address.district,
+            city: address.city,
+            uf: address.uf,
+          },
+        });
+      return tx.shipment.create({
+        data: {
+          customerId: cid,
+          saleId,
+          deliveryMethodId: method.id,
+          methodName: method.name,
+          kind: method.kind,
+          dueDate: dayToDate(dueDay),
+          shippingDays: ship ? shippingDays : null,
+          bufferDays: ship ? bufferDays : null,
+          postDate: post ? dayToDate(post) : null,
+          shippingFee: fee,
+          ...(ship
+            ? address
+            : { recipient: "", document: "", cep: "", street: "", number: "", district: "", city: "", uf: "" }),
+        },
+        select: { id: true },
+      });
+    });
+
+    const pix = settings.pixKey
+      ? pixPayload({ key: settings.pixKey, name: settings.pixName, city: settings.pixCity, cents: total })
+      : "";
+    const message = confirmationMessage({
+      customerName: customer.name,
+      items: valid.map((i) => {
+        const p = byId.get(i.productId)!;
+        return { qty: i.quantity, name: p.name, total: p.price * i.quantity };
+      }),
+      methodName: method.name,
+      kind: method.kind,
+      fee,
+      total,
+      dueDay,
+      postDay: post,
+      address: ship ? address : null,
+      pixKey: settings.pixKey,
+      hasPix: !!pix,
+    });
+    refresh(cid);
+    return success(`Pedido de ${brl(total)} lançado com ${method.name}.`, {
+      data: { shipmentId: shipment.id, message, pix, phone: customer.phone },
+    });
+  });
+}
+
+export async function setShipmentStatus(fd: FormData): Promise<ActionResult> {
+  const id = n(fd, "id");
+  const status = s(fd, "status");
+  const tracking = s(fd, "trackingCode");
+  if (!id) return fail("Pedido inválido. Atualize a tela.");
+  if (!Object.hasOwn(STATUS, status)) return fail("Status inválido.");
+  return asUser(async (userId) => {
+    const sh = await db.shipment.findFirst({
+      where: { id, customer: { userId } },
+      select: { id: true, customerId: true },
+    });
+    if (!sh) return fail("Pedido não encontrado. Atualize a tela.");
+    await db.shipment.update({
+      where: { id },
+      data: { status: status as StatusKey, ...(fd.has("trackingCode") && { trackingCode: tracking }) },
+    });
+    refresh(sh.customerId);
+    return success(`Pedido marcado como ${STATUS[status as StatusKey].toLowerCase()}.`);
+  });
+}
+
+export async function savePostDate(fd: FormData): Promise<ActionResult> {
+  const id = n(fd, "id");
+  const day = s(fd, "postDay");
+  if (!id) return fail("Pedido inválido. Atualize a tela.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail("Data inválida.", "postDay");
+  return asUser(async (userId) => {
+    const sh = await db.shipment.findFirst({ where: { id, customer: { userId } }, select: { customerId: true } });
+    if (!sh) return fail("Pedido não encontrado. Atualize a tela.");
+    await db.shipment.update({ where: { id }, data: { postDate: dayToDate(day) } });
+    refresh(sh.customerId);
+    return success("Data de postagem atualizada.");
   });
 }

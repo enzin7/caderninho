@@ -47,7 +47,7 @@ export default async function Cobranca() {
       {!settings.pixKey && (
         <Link
           href="/config"
-          className="card flex items-center gap-2 border-warn/40 bg-[#fdf6ec] p-3.5 text-sm text-warn"
+          className="card flex items-center gap-2 border-warn/40 bg-warn-soft p-3.5 text-sm text-warn"
         >
           <span className="flex-1">Configure sua chave PIX para a cobrança ir com o código copia e cola.</span>
           <IconChevron size={16} />

@@ -45,7 +45,7 @@ export default async function Clientes() {
 
       <CustomerSearch customers={list}>
         <div className="grid grid-cols-2 gap-2">
-          <Link href="/cobranca" className="rounded-2xl bg-ink p-3.5 text-white">
+          <Link href="/cobranca" className="rounded-2xl bg-card-dark p-3.5 text-white">
             <div className="text-xs text-on-dark">A receber</div>
             <div className="num mt-1 font-display text-[22px] font-bold tracking-[-0.02em]">{brl(toReceive)}</div>
           </Link>
@@ -59,7 +59,7 @@ export default async function Clientes() {
         </div>
       </CustomerSearch>
 
-      <Link href="/clientes/novo" className="fab bg-accent">
+      <Link href="/clientes/novo" className="fab bg-accent text-on-accent">
         <IconPlus />
         Novo cliente
       </Link>

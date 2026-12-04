@@ -43,7 +43,7 @@ export async function getBills(userId: number, customerId?: number): Promise<Bil
     // agrupa itens iguais (mesmo produto e preço)
     const map = new Map<string, { name: string; qty: number; price: number }>();
     for (const o of c.orders) {
-      const k = `${o.productId}:${o.unitPrice}`;
+      const k = `${o.productId ?? o.productName}:${o.unitPrice}`;
       const cur = map.get(k) ?? { name: o.productName, qty: 0, price: o.unitPrice };
       cur.qty += o.quantity;
       map.set(k, cur);

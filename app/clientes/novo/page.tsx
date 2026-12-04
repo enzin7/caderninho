@@ -1,4 +1,5 @@
-import { db } from "@/lib/db";
+import { db, getSettings } from "@/lib/db";
+import CustomerShippingFields from "@/components/CustomerShippingFields";
 import { createCustomer } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import ActionForm from "@/components/ActionForm";
@@ -14,13 +15,14 @@ export default async function NovoCliente({
   searchParams: Promise<{ nome?: string; tel?: string }>;
 }) {
   const userId = await requireUser();
-  const [{ nome = "", tel = "" }, customTypes] = await Promise.all([
+  const [{ nome = "", tel = "" }, customTypes, settings] = await Promise.all([
     searchParams,
     db.customCategory.findMany({
       where: { userId, kind: "CUSTOMER_TYPE" },
       select: { id: true, name: true, color: true },
       orderBy: { id: "asc" },
     }),
+    getSettings(userId),
   ]);
 
   return (
@@ -46,19 +48,22 @@ export default async function NovoCliente({
           autoComplete="tel-national"
         />
       </div>
-      <div>
-        <label className="label" htmlFor="c-address">
-          Endereço <span className="font-normal text-muted">(opcional)</span>
-        </label>
-        <input
-          id="c-address"
-          name="address"
-          className="input"
-          placeholder="Ex.: Rua das Flores, 123 – Centro"
-          autoComplete="street-address"
-        />
-      </div>
+      {!settings.shippingEnabled && (
+        <div>
+          <label className="label" htmlFor="c-address">
+            Endereço <span className="font-normal text-muted">(opcional)</span>
+          </label>
+          <input
+            id="c-address"
+            name="address"
+            className="input"
+            placeholder="Ex.: Rua das Flores, 123 – Centro"
+            autoComplete="street-address"
+          />
+        </div>
+      )}
       <CustomerTypePicker initialCustoms={customTypes} />
+      {settings.shippingEnabled && <CustomerShippingFields />}
       <BottomBar>
         <Submit className="btn flex-1">Cadastrar cliente</Submit>
       </BottomBar>
