@@ -7,7 +7,6 @@ import {
   brl,
   checkPhone,
   customCategoryId,
-  isCustomerType,
   isEmail,
   isExpenseCategory,
   METHODS,
@@ -206,7 +205,7 @@ export async function createCustomer(fd: FormData): Promise<ActionResult> {
   const c = readCustomer(fd);
   if ("ok" in c) return c;
   return asUser(async (userId) => {
-    if (!isCustomerType(c.type)) {
+    if (c.type) {
       const cid = customCategoryId(c.type);
       if (!cid || !(await db.customCategory.findFirst({ where: { id: cid, userId, kind: "CUSTOMER_TYPE" } })))
         return fail("Vínculo inválido. Escolha um da lista.", "type");
@@ -234,7 +233,7 @@ export async function updateCustomer(fd: FormData): Promise<ActionResult> {
   const c = readCustomer(fd);
   if ("ok" in c) return c; // nada é salvo se algum campo estiver errado
   return asUser(async (userId) => {
-    if (!isCustomerType(c.type)) {
+    if (c.type) {
       const cid = customCategoryId(c.type);
       if (!cid || !(await db.customCategory.findFirst({ where: { id: cid, userId, kind: "CUSTOMER_TYPE" } })))
         return fail("Vínculo inválido. Escolha um da lista.", "type");

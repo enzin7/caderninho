@@ -34,7 +34,7 @@ model Customer {
   name      String
   phone     String     @default("") // "" = sem WhatsApp; senão 55DDDNUMERO
   address   String     @default("") // endereço livre (opcional; usado quando "Faço envios" está desligado)
-  type      String     @default("EXTERNO") // vínculo: chave do sistema ("CLT") ou "c:{id}" customizado
+  type      String     @default("")         // vínculo: "c:{id}" de CustomCategory, ou "" (sem categoria)
   // dados de envio (opcionais; só aparecem com "Faço envios" ligado)
   fullName  String     @default("")
   document  String     @default("") // CPF/CNPJ só dígitos

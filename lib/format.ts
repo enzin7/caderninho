@@ -80,16 +80,6 @@ export const METHODS = {
 } as const;
 export type Method = keyof typeof METHODS;
 
-/** vínculo do cliente com a empresa */
-export const CUSTOMER_TYPES = {
-  ESTAGIARIO: { label: "Estagiário", color: "bg-sky-50 text-sky-800" },
-  JOVEM_APRENDIZ: { label: "Jovem Aprendiz", color: "bg-violet-50 text-violet-800" },
-  CLT: { label: "CLT", color: "bg-emerald-50 text-emerald-800" },
-  SUPERVISOR: { label: "Supervisor", color: "bg-rose-50 text-rose-800" },
-  EXTERNO: { label: "Externo", color: "bg-subtle text-ink-2" },
-} as const;
-export type CustomerType = keyof typeof CUSTOMER_TYPES;
-export const isCustomerType = (v: string): v is CustomerType => Object.hasOwn(CUSTOMER_TYPES, v);
 
 /** categorias de despesa; `color` = cor na barra empilhada (tons de cinza, do mais escuro ao mais claro) */
 export const EXPENSE_CATEGORIES = {
@@ -170,13 +160,12 @@ export function getExpenseCategoryInfo(value: string, customs: CustomCatInfo[] =
   return c ? { label: c.name, color: c.color } : { label: value, color: "#9A9A94" };
 }
 
-/** Resolve label e classe de badge de um vínculo (sistema ou personalizado). */
+/** Resolve label e classe de badge de um vínculo personalizado. */
 export function getCustomerTypeInfo(value: string, customs: CustomCatInfo[] = []) {
-  const sys = CUSTOMER_TYPES[value as CustomerType];
-  if (sys) return { label: sys.label, badgeClass: sys.color };
   const id = value.startsWith("c:") ? Number(value.slice(2)) : NaN;
   const c = customs.find((x) => x.id === id);
-  return { label: c?.name ?? value, badgeClass: "bg-subtle text-ink-2" };
+  if (!c) return { label: "", badgeClass: "" };
+  return { label: c.name, badgeClass: "bg-subtle text-ink-2" };
 }
 
 /** "c:42" → 42 (id de categoria personalizada); outro → null */

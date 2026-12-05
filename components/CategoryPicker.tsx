@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { addCustomCategory, deleteCustomCategory } from "@/app/actions";
-import { EXPENSE_CATEGORIES, CUSTOMER_TYPES, type ExpenseCategory, type CustomerType } from "@/lib/format";
+import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/format";
 import { OFFLINE_MSG, toast, toastResult } from "@/lib/action";
 import { IconCheck, IconChevron, IconPlus, IconTrash } from "./Icons";
 
@@ -11,16 +11,13 @@ export type CategoryKind = "EXPENSE" | "CUSTOMER_TYPE";
 
 function getSystemOptions(kind: CategoryKind) {
   if (kind === "EXPENSE") return Object.entries(EXPENSE_CATEGORIES).map(([key, v]) => ({ key, label: v.label }));
-  return Object.entries(CUSTOMER_TYPES).map(([key, v]) => ({ key, label: v.label }));
+  return [];
 }
 
 function resolveLabel(value: string, kind: CategoryKind, customs: CustomCat[]): string | null {
   if (!value) return null;
   if (kind === "EXPENSE") {
     const sys = EXPENSE_CATEGORIES[value as ExpenseCategory];
-    if (sys) return sys.label;
-  } else {
-    const sys = CUSTOMER_TYPES[value as CustomerType];
     if (sys) return sys.label;
   }
   const id = value.startsWith("c:") ? Number(value.slice(2)) : NaN;
