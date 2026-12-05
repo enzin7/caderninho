@@ -3,6 +3,16 @@ const OFFSET = 3 * 3600e3;
 
 export const brtNow = () => new Date(Date.now() - OFFSET);
 export const brtDay = (d: Date) => new Date(d.getTime() - OFFSET).getUTCDate();
+export const brtMonth = (d: Date) => new Date(d.getTime() - OFFSET).getUTCMonth(); // 0-11
+
+export function yearRange(y?: string) {
+  const cur = brtNow().toISOString().slice(0, 4);
+  const year = y && /^\d{4}$/.test(y) ? y : cur;
+  const n = Number(year);
+  const start = new Date(Date.UTC(n, 0, 1, 3));
+  const end = new Date(Date.UTC(n + 1, 0, 1, 3));
+  return { year, start, end, prev: String(n - 1), next: String(n + 1), isCurrent: year === cur };
+}
 
 export function monthRange(m?: string) {
   const cur = brtNow().toISOString().slice(0, 7);
