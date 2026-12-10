@@ -47,13 +47,7 @@ function npsText(score: number) {
   return { text: "Poxa. Me conta abaixo o que dá pra melhorar.", cls: "text-warn" };
 }
 
-export default function ReviewForm({
-  review,
-  shippingEnabled,
-}: {
-  review: Review;
-  shippingEnabled: boolean;
-}) {
+export default function ReviewForm({ review }: { review: Review }) {
   const [score, setScore] = useState<number | null>(review?.score ?? null);
   const [frequency, setFrequency] = useState(review?.frequency ?? "");
   const [features, setFeatures] = useState(() => new Set(review?.features ?? []));
@@ -75,7 +69,7 @@ export default function ReviewForm({
     });
   }
 
-  const featureList = FEATURES.filter((f) => f.key !== "ENVIOS" || shippingEnabled);
+  const featureList = FEATURES;
   const nps = score !== null ? npsText(score) : null;
 
   return (

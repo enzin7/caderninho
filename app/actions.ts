@@ -673,7 +673,7 @@ export async function saveReview(fd: FormData): Promise<ActionResult> {
       create: { userId, score, frequency, features, likes, suggestion },
       update: { score, frequency, features, likes, suggestion },
     });
-    return success("Avaliação enviada! Obrigado pelo feedback.");
+    return success("Avaliação enviada! Obrigado pelo feedback.", { redirectTo: "/" });
   });
 }
 
