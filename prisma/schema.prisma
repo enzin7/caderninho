@@ -26,6 +26,7 @@ model User {
   settings         Settings?
   customCategories CustomCategory[]
   deliveryMethods  DeliveryMethod[]
+  review           Review?
 }
 
 model Customer {
@@ -196,6 +197,19 @@ model Shipment {
 
   @@index([customerId])
   @@index([postDate])
+}
+
+/// Avaliação do usuário sobre o app (opcional; uma por conta).
+model Review {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @unique
+  score      Int? // NPS 0-10
+  frequency  String   @default("") // daily | weekly | sometimes | rarely
+  features   String[] @default([]) // funcionalidades usadas
+  likes      String[] @default([]) // o que mais gosta
+  suggestion String   @default("") // campo livre
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Uma linha por conta; leia sempre por getSettings(userId).

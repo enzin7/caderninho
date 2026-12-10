@@ -65,6 +65,7 @@ export default async function Config() {
       <div className="card rows overflow-hidden">
         <SettingsRow href="/config/perfil" label="Editar perfil" />
         <SettingsRow href="/config/senha" label="Alterar senha" />
+        <SettingsRow href="/avaliacao" label="Avaliar o app" />
         <div className="flex min-h-12 items-center gap-2.5 px-3.5">
           <span className="flex-1 text-[15px]">Plano</span>
           <span className="text-sm text-muted">Grátis</span>

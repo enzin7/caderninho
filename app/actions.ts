@@ -657,6 +657,26 @@ export async function setTheme(theme: string): Promise<ActionResult> {
   });
 }
 
+// ---------- avaliação ----------
+export async function saveReview(fd: FormData): Promise<ActionResult> {
+  return asUser(async (userId) => {
+    const rawScore = s(fd, "score");
+    const score = rawScore ? Number(rawScore) : null;
+    if (score !== null && (!Number.isInteger(score) || score < 0 || score > 10))
+      return fail("Nota inválida.");
+    const frequency = s(fd, "frequency");
+    const features = s(fd, "features").split(",").filter(Boolean);
+    const likes = s(fd, "likes").split(",").filter(Boolean);
+    const suggestion = s(fd, "suggestion");
+    await db.review.upsert({
+      where: { userId },
+      create: { userId, score, frequency, features, likes, suggestion },
+      update: { score, frequency, features, likes, suggestion },
+    });
+    return success("Avaliação enviada! Obrigado pelo feedback.");
+  });
+}
+
 // ---------- envios ----------
 /** cria as formas de entrega padrão na 1ª vez */
 async function ensureMethods(userId: number) {
