@@ -15,8 +15,27 @@ type P = { id: number; name: string; price: number; cost: number | null; active:
 export default function ProductForm({ product }: { product?: P }) {
   const [price, setPrice] = useState(priceInput(product?.price));
   const [cost, setCost] = useState(priceInput(product?.cost));
+  const [pct, setPct] = useState("");
   const [active, setActive] = useState(product?.active ?? true);
   const m = margin(parsePrice(price), parsePrice(cost));
+
+  function recalcPrice(newCost: string, newPct: string) {
+    const c = parsePrice(newCost);
+    const p = Number(newPct);
+    if (c > 0 && p > 0 && p < 1000) setPrice(maskCurrency(String(Math.round(c * (1 + p / 100)))));
+  }
+
+  function handleCostChange(val: string) {
+    const masked = maskCurrency(val);
+    setCost(masked);
+    if (pct) recalcPrice(masked, pct);
+  }
+
+  function handlePctChange(val: string) {
+    const digits = val.replace(/\D/g, "").slice(0, 4);
+    setPct(digits);
+    recalcPrice(cost, digits);
+  }
 
   return (
     <>
@@ -48,7 +67,7 @@ export default function ProductForm({ product }: { product?: P }) {
                 inputMode="decimal"
                 placeholder="0,00"
                 value={price}
-                onChange={(e) => setPrice(maskCurrency(e.target.value))}
+                onChange={(e) => { setPrice(maskCurrency(e.target.value)); setPct(""); }}
                 className="num font-semibold"
                 autoComplete="off"
                 required
@@ -67,12 +86,28 @@ export default function ProductForm({ product }: { product?: P }) {
                 inputMode="decimal"
                 placeholder="opcional"
                 value={cost}
-                onChange={(e) => setCost(maskCurrency(e.target.value))}
+                onChange={(e) => handleCostChange(e.target.value)}
                 className="num"
                 autoComplete="off"
               />
             </span>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl border border-line bg-subtle px-3.5 py-2.5">
+          <span className="flex-1 text-[13px] text-muted">Lucro desejado sobre o custo</span>
+          <span className="input-wrap h-9 w-20 shrink-0">
+            <input
+              type="text"
+              inputMode="numeric"
+              value={pct}
+              onChange={(e) => handlePctChange(e.target.value)}
+              placeholder="0"
+              className="num min-w-0 flex-1 bg-transparent text-right text-sm font-semibold outline-none"
+              aria-label="Percentual de lucro sobre o custo"
+            />
+            <span className="text-[15px] text-muted">%</span>
+          </span>
         </div>
 
         <div className="card flex flex-col gap-2.5 p-3.5" aria-live="polite">
