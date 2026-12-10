@@ -16,6 +16,7 @@ const items = [
 const hidden = (p: string) =>
   p === "/login" ||
   p === "/cadastro" ||
+  p === "/avaliacao" ||
   p === "/despesas/nova" ||
   p.startsWith("/config/") ||
   p.startsWith("/clientes/") ||

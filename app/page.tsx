@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { brl } from "@/lib/format";
 import CustomerSearch from "@/components/CustomerSearch";
+import ReviewBanner from "@/components/ReviewBanner";
 import { TopBar } from "@/components/Header";
 import { IconPlus, IconSliders } from "@/components/Icons";
 
@@ -10,13 +12,18 @@ export const dynamic = "force-dynamic";
 
 export default async function Clientes() {
   const userId = await requireUser();
-  const customers = await db.customer.findMany({
-    where: { userId },
-    orderBy: { name: "asc" },
-    include: {
-      orders: { where: { paidAt: null }, select: { id: true, saleId: true, quantity: true, unitPrice: true } },
-    },
-  });
+  const jar = await cookies();
+  const [customers, hasReview] = await Promise.all([
+    db.customer.findMany({
+      where: { userId },
+      orderBy: { name: "asc" },
+      include: {
+        orders: { where: { paidAt: null }, select: { id: true, saleId: true, quantity: true, unitPrice: true } },
+      },
+    }),
+    db.review.findUnique({ where: { userId }, select: { id: true } }),
+  ]);
+  const showReviewBanner = !hasReview && !jar.get("cd_review_snooze");
   const list = customers.map((c) => ({
     id: c.id,
     name: c.name,
@@ -42,6 +49,8 @@ export default async function Clientes() {
           {list.length} {list.length === 1 ? "cadastrado" : "cadastrados"}
         </span>
       </div>
+
+      {showReviewBanner && <ReviewBanner />}
 
       <CustomerSearch customers={list}>
         <div className="grid grid-cols-2 gap-2">
