@@ -128,7 +128,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
                 <ActionForm action={deleteOrder}>
                   <input type="hidden" name="id" value={o.id} />
                   <Submit
-                    className="flex h-11 w-11 items-center justify-center rounded-xl text-muted active:bg-danger-soft active:text-danger"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl text-danger active:bg-danger-soft"
                     confirm={`Remover ${o.quantity}x ${o.productName}?`}
                   >
                     <IconX size={16} />
